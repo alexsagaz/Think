@@ -1,0 +1,26 @@
+# dependências
+/node_modules
+
+# build
+/.next/
+/out/
+/build
+*.tsbuildinfo
+next-env.d.ts
+
+# testes
+/coverage
+
+# ambiente (nunca versionar segredos)
+.env
+.env*.local
+!.env.example
+
+# sistema
+.DS_Store
+*.pem
+npm-debug.log*
+
+# supabase local
+/supabase/.temp/
+/supabase/.branches/

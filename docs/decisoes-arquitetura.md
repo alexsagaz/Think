@@ -1,0 +1,86 @@
+# Decisões de arquitetura
+
+Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando a usuária muda uma regra, este arquivo é atualizado **antes** do código.
+
+## Confirmações da usuária (24/11/2026)
+
+| Pendência do prompt | Decisão |
+|---|---|
+| Horário do preparo do jantar | **20:45–21:30**, `remanejavel_dia` |
+| Última refeição do Asta | **22:00** (22:00–22:10), `ancora_fixa`, todos os dias |
+| Dobrar roupas | **Segunda-feira**, junto com aspirar e varrer o quarto |
+| Provedor de e-mail (Fase 4) | **Adiado**: será decidido no início da Fase 4 |
+
+**Rotina-base:** a Seção 6 do prompt prevalece sobre o perfil geral da usuária (acordar às 07h, sono das 14h às 16h), porque é a informação mais recente e mais específica.
+
+## Stack e ferramentas
+
+1. **Versões fixas.** Next.js 16.4.6, React 19.3, Tailwind 4.3, zod 4.6, Vitest 5.1 e @supabase/ssr 0.12. As versões ficam fixas no `package.json` para builds reproduzíveis.
+2. **TypeScript 5.9.3** (`strict` + `noUncheckedIndexedAccess`). A versão "latest" do npm é a 7.x (compilador nativo). Fiquei na 5.9 porque é a linha suportada com segurança pelo `next build`.
+3. **Sem ESLint nesta fase.** O Next 16 removeu o `next lint`. A qualidade é garantida por `tsc` strict, testes e build. Dá para adicionar ESLint (flat config) depois, se fizer falta.
+4. **Fonte do sistema** (sem Google Fonts). O build não depende de rede externa.
+5. **Arquivos gerados automaticamente.**
+   - O `create-next-app` não foi usado: a ferramenta foi bloqueada no ambiente. O projeto foi montado à mão com as mesmas convenções.
+   - O `shadcn add` gerou imports de um pacote npm chamado `cn`, em vez de `@/lib/utils`. Esse pacote foi removido e os imports foram corrigidos.
+   - O `AGENTS.md` é gerado pelo `next dev` e fica versionado, como o próprio Next recomenda.
+
+## Dados e segurança
+
+6. **Tipos de valor como `text` + CHECK** (flexibilidade, tema, status), em vez de `enum` do Postgres. É mais simples acrescentar ou remover valores com uma migration.
+7. **FK composta `(id, user_id)`** em todas as relações. O RLS sozinho não impede que uma FK aponte para a linha de outra usuária, porque a checagem de FK ignora o RLS. A FK composta impede.
+8. **Funções SQL `SECURITY INVOKER`** (`aplicar_rotina_base`, `atribuir_dia_perfil`, `dividir_bloco`). Elas fazem escritas de várias linhas numa transação, e o RLS continua valendo dentro delas.
+9. **Cada dia da semana pertence a um único perfil.** Um trigger em `routine_profiles` garante isso no banco. A troca de perfil de um dia é feita por `atribuir_dia_perfil`, numa operação só.
+10. **Rotina-base em TypeScript** (`src/lib/seed/rotina-base.ts`):
+    - É a fonte única do seed, validada com zod e testada (sem sobreposições, um perfil por dia, confirmações aplicadas).
+    - É gravada no primeiro acesso pela função `aplicar_rotina_base`. A função é idempotente e usa lock por usuária para evitar seed duplicado.
+11. **Tipos do banco escritos à mão com zod.** Toda resposta do Supabase é validada em tempo de execução. Não houve `supabase gen types` porque não havia projeto remoto durante o desenvolvimento. Dá para trocar depois.
+12. **`prazo_em_risco` é um marcador booleano**, não um status. A tarefa continua `na_fila` e recebe o alerta. Isso atende à regra "permanece na fila com status prazo_em_risco" sem criar um estado que esconda a tarefa da fila.
+13. **Tokens OAuth ainda não têm coluna.** Entram na Fase 4, criptografados e acessíveis só pelo servidor. Hoje `integrations.config` guarda apenas configuração sem segredos.
+
+## Configuração e execução
+
+14. **Variáveis do Supabase só no servidor e lidas em execução** (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` / `SUPABASE_ANON_KEY`).
+    - Variáveis `NEXT_PUBLIC_*` são congeladas no build, inclusive no servidor. Na prática, um build feito sem elas deixaria o app preso em "configuração pendente".
+    - O app ainda não usa cliente Supabase no navegador. Se uma fase futura precisar (ex.: tempo real), adicionamos as variáveis públicas.
+15. **Páginas autenticadas são sempre dinâmicas** (`connection()` no contexto da requisição). Isso evita que o build gere uma versão estática.
+16. **Autenticação por e-mail e senha** (Supabase Auth). A confirmação de e-mail aceita os dois formatos de link (`token_hash` e `code`). Depois de criar a conta, a recomendação é desativar novos cadastros no painel.
+17. **Server Actions** para as mutações, com validação zod e verificação de sobreposição no servidor. A pasta `src/app/api/` fica para rotas que precisam de URL própria (ex.: callbacks OAuth na Fase 4).
+
+## Modelo semanal e interface
+
+18. **Cada perfil tem os próprios blocos.**
+    - `routine_blocks.weekdays = null` significa "todos os dias do perfil".
+    - O bloco temático da manhã vira 4 blocos, cada um com o seu dia: seg conteúdo, ter artesanato, qua edição e sex artesanato.
+    - Blocos com dias fora do perfil ficam "dormentes", sem aparecer, até o dia voltar para o perfil.
+19. **Na Fase 1 se edita o modelo semanal.** O calendário Dia/Semana mostra esse modelo nas datas reais.
+    - Ao mover um bloco que vale para vários dias, a usuária escolhe entre "todos os dias do perfil" e "só às terças". Na segunda opção, `dividir_bloco` cria uma cópia só para aquele dia da semana.
+    - Mudanças pontuais numa data específica entram na Fase 2, via `scheduled_items`.
+20. **Sobreposição gera alerta, não bloqueio.**
+    - Salvar com sobreposição exige confirmar "Salvar mesmo assim", e o servidor verifica de novo antes de gravar.
+    - `referencia_visual` não ocupa tempo, e encostar (fim = início) não conta como sobreposição.
+    - Se a rotina já tiver conflitos, eles aparecem na tela Rotinas.
+21. **Arrastar e soltar** usa só o mouse (dnd-kit, eixo vertical, encaixe de 5 min).
+    - No celular, tocar no bloco abre o formulário, porque o arraste por toque conflita com a rolagem.
+    - A duração muda pelo formulário.
+    - Clicar num espaço vazio cria um bloco a partir daquele horário.
+22. **Quinta-feira:**
+    - o exercício fica 08:00–09:00 por padrão, editável ou desativável ("folga");
+    - "Janela de preparo" (09:30–10:30) e "Arte-terapia" (10:30–11:30) são âncoras fixas;
+    - a partir das 11:30 vale a grade padrão.
+23. **Fim de semana leve:**
+    - ficam só os essenciais: Asta, remédios, higiene, pausa, refeições e preparo do jantar;
+    - páginas matinais existem, mas desativadas: basta ativar o bloco;
+    - não há academia, hobby, estudos nem bloco temático.
+24. **Energia:**
+    - O rótulo do bloco (1–5) é só informativo. O motor da Fase 2 usa a curva de energia das preferências.
+    - Curva inicial: 00–06h = 1 · 06–09h = 3 · 09–12h = 4 · 12–15h = 3 · 15–17h = 2 · 17–19:30 = 4 · 19:30–21h = 2 · 21–24h = 1.
+    - Mapeamento dos rótulos do prompt: muito baixa = 1, baixa = 2, média = 3, alta = 4, "baixa/média" = 2 (hobby) e "foco estruturado" = 4 (estudos).
+25. **Recorrências: estimativas iniciais, editáveis.**
+    - Durações: plantas 10 min, lavar 20, secar 15, dobrar 20, aspirar o quarto 20, sala e cozinha 30, banheiro 30, pano no quarto 15, pano na cozinha e sala 20.
+    - "Aspirar e varrer o quarto" é **uma única entidade** com dois dias (seg e ter), para manter o histórico unificado.
+26. **Navegação só com as áreas prontas** (Hoje, Calendário e Rotinas). As outras entram quando forem funcionais, para não ter tela vazia nem botão sem ação.
+
+## Lacunas abertas (decidir no início da Fase 2)
+
+- **Tarefas domésticas sem bloco de tema `casa`.** A grade não tem bloco `casa`, e a compatibilidade de tema é rígida, então o motor não teria onde alocar essas tarefas. Proposta: tratar os intervalos livres (ex.: 11:00–11:30, 12:45–13:45 e 19:10–20:45) como "janelas livres" que aceitam `casa`, respeitando a curva de energia.
+- **Energia 5 ("muito alta") sem horário.** Nenhuma faixa da curva tem energia 5, então tarefas com essa exigência nunca encaixariam. Opções: elevar alguma faixa (ex.: 09:30–11:00) ou limitar a energia exigida a 4.
