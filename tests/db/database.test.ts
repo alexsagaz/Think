@@ -560,3 +560,40 @@ describe("Fase 2A — reencaixe de casa", () => {
     expect(res.items).toEqual(["adiado", "planejado"]);
   });
 });
+
+describe("migration casa_manha (conta existente)", () => {
+  it("move o Casa das 11:00 para 07:40 e cria quinta e fim de semana, sem duplicar ao repetir", async () => {
+    const C = randomUUID();
+    await db.query("insert into auth.users (id, email) values ($1, 'c@exemplo.test')", [C]);
+    // conta "antiga": perfis + Casa às 11:00 no padrão
+    await db.query(
+      `insert into public.routine_profiles (user_id, key, name, weekdays) values
+         ($1, 'standard', 'Padrão', '{1,2,3,5}'), ($1, 'thursday_exception', 'Quinta', '{4}'), ($1, 'weekend_light', 'Fds', '{6,7}')`,
+      [C],
+    );
+    const std = (await db.query("select id from public.routine_profiles where user_id = $1 and key = 'standard'", [C])).rows[0].id;
+    const old = (
+      await db.query(
+        `insert into public.routine_blocks (user_id, profile_id, title, start_time, end_time, kind, theme, accepts_tasks)
+         values ($1, $2, 'Casa', '11:00', '11:30', 'remanejavel_dia', 'casa', true) returning id`,
+        [C, std],
+      )
+    ).rows[0].id;
+    const sql = readFileSync(join(migrationsDir, "20261127000001_casa_manha.sql"), "utf8");
+    await db.query(sql);
+    await db.query(sql); // idempotente
+    const rows = (
+      await db.query(
+        `select p.key, b.id, b.start_time::text s, b.end_time::text e from public.routine_blocks b
+           join public.routine_profiles p on p.id = b.profile_id where b.user_id = $1 and b.theme = 'casa' order by p.key`,
+        [C],
+      )
+    ).rows;
+    expect(rows.map((r) => [r.key, r.s, r.e])).toEqual([
+      ["standard", "07:40:00", "08:00:00"],
+      ["thursday_exception", "07:40:00", "08:00:00"],
+      ["weekend_light", "09:30:00", "11:00:00"],
+    ]);
+    expect(rows.find((r) => r.key === "standard")!.id).toBe(old);
+  });
+});

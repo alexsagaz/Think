@@ -187,7 +187,7 @@ export function BlockDayDialog({
             <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
               <span className="text-sm font-medium">Encaixar da fila</span>
               {confirm && (
-                <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-950">
+                <div role="alert" className="rounded-md border border-tema-casa/60 bg-secondary p-2 text-sm text-ink">
                   <p>Esta tarefa {confirm.warnings.join("; ")}.</p>
                   <div className="mt-2 flex gap-2">
                     <Button size="xs" onClick={() => allocate(confirm.taskId, true)} disabled={pending}>
@@ -225,7 +225,7 @@ export function BlockDayDialog({
                         <li key={task.id} className="flex items-center gap-2 rounded-md border border-dashed px-2 py-1.5 text-sm">
                           <span className="min-w-0">
                             <TaskLine t={task} />
-                            <span className="block text-xs text-amber-800">{issues.join("; ")}</span>
+                            <span className="block text-xs text-muted-foreground italic">{issues.join("; ")}</span>
                           </span>
                           <Button className="ml-auto" size="xs" variant="ghost" disabled={pending} onClick={() => allocate(task.id)}>
                             Encaixar

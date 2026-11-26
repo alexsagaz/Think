@@ -37,7 +37,7 @@ export function AuthForm({ next }: { next: string }) {
         </p>
       )}
       {state.info && (
-        <p role="status" className="text-sm text-emerald-700">
+        <p role="status" className="text-sm text-tema-hobby">
           {state.info}
         </p>
       )}

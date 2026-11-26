@@ -27,7 +27,7 @@ export default async function RotinasPage() {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Rotinas e blocos</h1>
+        <h1 className="text-3xl">Rotinas e blocos</h1>
         <p className="text-sm text-muted-foreground">Modelo semanal: perfis, dias de cada perfil e blocos.</p>
       </div>
 

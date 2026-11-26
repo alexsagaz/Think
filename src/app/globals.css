@@ -7,6 +7,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans-app);
+  --font-serif: var(--font-serif-app);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
@@ -28,36 +29,43 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  /* Cores por tema de bloco */
-  --color-tema-conteudo: oklch(0.62 0.13 300);
-  --color-tema-artesanato: oklch(0.64 0.13 45);
-  --color-tema-edicao: oklch(0.6 0.12 250);
-  --color-tema-hobby: oklch(0.62 0.11 135);
-  --color-tema-estudos: oklch(0.58 0.1 195);
-  --color-tema-casa: oklch(0.7 0.12 85);
-  --color-tema-pessoal: oklch(0.64 0.11 350);
+  /* Cores das áreas: terrosas e suaves, usadas só em detalhes (ponto, fio). */
+  --color-tema-conteudo: oklch(0.55 0.08 330);
+  --color-tema-artesanato: oklch(0.58 0.1 45);
+  --color-tema-edicao: oklch(0.52 0.07 255);
+  --color-tema-hobby: oklch(0.58 0.07 135);
+  --color-tema-estudos: oklch(0.52 0.06 205);
+  --color-tema-casa: oklch(0.66 0.09 80);
+  --color-tema-pessoal: oklch(0.58 0.08 15);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-rule: var(--rule);
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(0.985 0.004 80);
-  --foreground: oklch(0.22 0.01 60);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.01 60);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.01 60);
-  --primary: oklch(0.32 0.02 60);
-  --primary-foreground: oklch(0.985 0.004 80);
-  --secondary: oklch(0.95 0.006 80);
-  --secondary-foreground: oklch(0.28 0.015 60);
-  --muted: oklch(0.95 0.006 80);
-  --muted-foreground: oklch(0.5 0.012 60);
-  --accent: oklch(0.94 0.01 80);
-  --accent-foreground: oklch(0.28 0.015 60);
-  --destructive: oklch(0.58 0.2 27);
-  --border: oklch(0.9 0.008 80);
-  --input: oklch(0.9 0.008 80);
-  --ring: oklch(0.6 0.02 60);
+  --radius: 0.5rem;
+  /* Caderno de ateliê: papel quente, tinta escura, linhas finas. */
+  --paper: oklch(0.965 0.014 85);
+  --ink: oklch(0.27 0.02 55);
+  --rule: oklch(0.84 0.02 75);
+  --background: var(--paper);
+  --foreground: var(--ink);
+  --card: oklch(0.985 0.008 85);
+  --card-foreground: var(--ink);
+  --popover: oklch(0.985 0.008 85);
+  --popover-foreground: var(--ink);
+  --primary: oklch(0.33 0.03 50);
+  --primary-foreground: oklch(0.97 0.012 85);
+  --secondary: oklch(0.93 0.015 80);
+  --secondary-foreground: var(--ink);
+  --muted: oklch(0.93 0.015 80);
+  --muted-foreground: oklch(0.5 0.02 60);
+  --accent: oklch(0.92 0.02 80);
+  --accent-foreground: var(--ink);
+  --destructive: oklch(0.55 0.15 30);
+  --border: var(--rule);
+  --input: oklch(0.82 0.02 75);
+  --ring: oklch(0.55 0.04 60);
 }
 
 .dark {
@@ -82,13 +90,29 @@
 }
 
 @layer base {
-  :root {
-    --font-sans-app: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  h1,
+  h2,
+  h3,
+  [data-slot="dialog-title"],
+  [data-slot="card-title"] {
+    font-family: var(--font-serif);
+    font-weight: 500;
+    letter-spacing: -0.01em;
   }
   * {
     @apply border-border outline-ring/50;
   }
   body {
     @apply bg-background text-foreground antialiased;
+  }
+}
+
+@layer utilities {
+  /* Separador pontilhado de caderno */
+  .rule-dotted {
+    border-bottom: 1px dotted var(--rule);
+  }
+  .paper-lines {
+    background-image: repeating-linear-gradient(to bottom, transparent 0 27px, color-mix(in oklch, var(--rule) 45%, transparent) 27px 28px);
   }
 }

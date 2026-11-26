@@ -43,73 +43,103 @@ export function RoutineEditor({ profiles, blocks }: { profiles: ProfileView[]; b
   return (
     <>
       <Tabs defaultValue={profiles[0]?.id}>
-        <div className="flex flex-wrap items-center gap-2">
-          <TabsList className="h-auto flex-wrap">
-            {profiles.map((p) => (
-              <TabsTrigger key={p.id} value={p.id}>
-                {p.name}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </div>
+        <TabsList className="h-auto flex-wrap justify-start gap-1 bg-transparent p-0">
+          {profiles.map((p) => (
+            <TabsTrigger
+              key={p.id}
+              value={p.id}
+              className="rounded-none border-0 border-b-2 border-transparent bg-transparent px-2 pb-1 font-serif text-base shadow-none data-[state=active]:border-ink data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+            >
+              {p.name}
+            </TabsTrigger>
+          ))}
+        </TabsList>
         {profiles.map((profile) => {
           const own = blocks.filter((b) => b.profileId === profile.id).sort((a, b) => a.start - b.start || a.end - b.end);
+          const periods = [
+            { label: "Manhã", from: 0, to: 720 },
+            { label: "Tarde", from: 720, to: 1080 },
+            { label: "Noite", from: 1080, to: 1441 },
+          ];
           return (
-            <TabsContent key={profile.id} value={profile.id} className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3">
+            <TabsContent key={profile.id} value={profile.id} className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-4">
               <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <span>
-                  Dias: {profile.weekdays.length ? formatWeekdayList(profile.weekdays) : "nenhum (atribua acima)"} ·{" "}
-                  {own.length} blocos
+                <span className="italic">
+                  {profile.weekdays.length ? formatWeekdayList(profile.weekdays) : "nenhum dia (atribua acima)"} · {own.length} blocos
                 </span>
                 <Button
                   size="sm"
+                  variant="outline"
                   className="ml-auto"
                   onClick={() => setDialog({ block: null, draft: { profileId: profile.id, weekdays: null, start: 600, end: 660 } })}
                 >
                   <Plus /> Novo bloco
                 </Button>
               </div>
-              <ul className="divide-y rounded-lg border bg-card">
-                {own.map((block) => {
-                  const Icon = KIND_ICON[block.kind];
-                  const dormant = block.appliesTo.length === 0;
-                  return (
-                    <li key={block.id} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm", !block.active && "opacity-55")}>
-                      <span className="w-24 shrink-0 tabular-nums">
-                        {formatHHMM(block.start)}–{formatHHMM(block.end)}
-                      </span>
-                      <span className="flex min-w-0 flex-1 items-center gap-2">
-                        {block.theme && <span className={cn("size-2.5 shrink-0 rounded-full", THEME_CLASSES[block.theme].dot)} aria-hidden />}
-                        <span className="truncate font-medium">{block.title}</span>
-                      </span>
-                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <Icon className="size-3.5" aria-hidden />
-                        {KIND_LABEL[block.kind]}
-                      </span>
-                      <span className="w-full text-xs text-muted-foreground sm:w-auto">
-                        {block.theme ? THEME_LABEL[block.theme] : "Sem tema"}
-                        {block.energyLevel ? ` · energia ${ENERGY_LABEL[block.energyLevel].toLowerCase()}` : ""}
-                        {block.weekdays ? ` · só ${formatWeekdayList(block.weekdays)}` : ""}
-                        {block.isHabit ? " · hábito" : ""}
-                        {dormant ? " · (nenhum dia ativo neste perfil)" : ""}
-                      </span>
-                      <label className="flex items-center gap-1.5 text-xs">
-                        <Checkbox
-                          checked={block.active}
-                          disabled={pending}
-                          onCheckedChange={(c) => toggle(block, c === true)}
-                          aria-label={`Ativo: ${block.title}`}
-                        />
-                        Ativo
-                      </label>
-                      <Button variant="ghost" size="icon-sm" aria-label={`Editar ${block.title}`} onClick={() => setDialog({ block, draft: null })}>
-                        <Pencil />
-                      </Button>
-                    </li>
-                  );
-                })}
-                {own.length === 0 && <li className="px-3 py-4 text-sm text-muted-foreground">Nenhum bloco neste perfil.</li>}
-              </ul>
+              {periods.map((period) => {
+                const list = own.filter((b) => b.start >= period.from && b.start < period.to);
+                if (list.length === 0) return null;
+                return (
+                  <section key={period.label} className="grid grid-cols-[minmax(0,1fr)] gap-1" aria-label={period.label}>
+                    <h3 className="text-lg text-muted-foreground">{period.label}</h3>
+                    <ul className="grid grid-cols-[minmax(0,1fr)] rounded-lg border bg-card px-3 sm:px-4">
+                      {list.map((block) => {
+                        const Icon = KIND_ICON[block.kind];
+                        const dormant = block.appliesTo.length === 0;
+                        return (
+                          <li
+                            key={block.id}
+                            className={cn(
+                              "grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-start gap-x-3 py-2.5 text-sm rule-dotted last:border-b-0",
+                              !block.active && "opacity-50",
+                            )}
+                          >
+                            <span className="pt-0.5 font-serif tabular-nums text-muted-foreground">
+                              {formatHHMM(block.start)}
+                              <span className="block text-[0.7rem] leading-tight">{formatHHMM(block.end)}</span>
+                            </span>
+                            <button type="button" className="min-w-0 text-left" onClick={() => setDialog({ block, draft: null })} aria-label={`Editar ${block.title}`}>
+                              <span className="flex items-center gap-1.5">
+                                {block.theme ? (
+                                  <span className={cn("size-2 shrink-0 rounded-full", THEME_CLASSES[block.theme].dot)} aria-hidden />
+                                ) : (
+                                  <Icon className="size-3.5 shrink-0 opacity-50" aria-hidden />
+                                )}
+                                <span className="truncate font-medium">{block.title}</span>
+                              </span>
+                              <span className="block truncate text-xs text-muted-foreground">
+                                {[
+                                  KIND_LABEL[block.kind],
+                                  block.theme ? THEME_LABEL[block.theme] : null,
+                                  block.energyLevel ? `energia ${ENERGY_LABEL[block.energyLevel].toLowerCase()}` : null,
+                                  block.weekdays ? `só ${formatWeekdayList(block.weekdays)}` : null,
+                                  block.isHabit ? "hábito" : null,
+                                  dormant ? "sem dia ativo neste perfil" : null,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                              </span>
+                            </button>
+                            <span className="flex items-center gap-1">
+                              <Checkbox
+                                checked={block.active}
+                                disabled={pending}
+                                onCheckedChange={(c) => toggle(block, c === true)}
+                                aria-label={`Ativo: ${block.title}`}
+                                title={block.active ? "Ativo" : "Desativado"}
+                              />
+                              <Button variant="ghost" size="icon-sm" aria-label={`Editar ${block.title}`} onClick={() => setDialog({ block, draft: null })}>
+                                <Pencil />
+                              </Button>
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                );
+              })}
+              {own.length === 0 && <p className="text-sm text-muted-foreground">Nenhum bloco neste perfil.</p>}
             </TabsContent>
           );
         })}

@@ -55,7 +55,7 @@ export function AllocateDialog({ task, today, onClose }: { task: TaskView | null
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
         {confirm && (
-          <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-950">
+          <div role="alert" className="rounded-md border border-tema-casa/60 bg-secondary p-2 text-sm text-ink">
             <p>Esta tarefa {confirm.warnings.join("; ")}.</p>
             <Button className="mt-2" size="xs" disabled={pending} onClick={() => allocate(confirm.blockId, true)}>
               Encaixar mesmo assim
@@ -75,7 +75,7 @@ export function AllocateDialog({ task, today, onClose }: { task: TaskView | null
                   <span className="block text-xs text-muted-foreground">
                     {formatHHMM(o.start)}–{formatHHMM(o.end)} · {formatMinutes(o.freeMinutes)} livres
                   </span>
-                  {o.issues.length > 0 && <span className="block text-xs text-amber-800">{o.issues.join("; ")}</span>}
+                  {o.issues.length > 0 && <span className="block text-xs text-muted-foreground italic">{o.issues.join("; ")}</span>}
                 </span>
                 <Button className="ml-auto" size="xs" variant={o.issues.length ? "ghost" : "outline"} disabled={pending} onClick={() => allocate(o.blockId)}>
                   Encaixar

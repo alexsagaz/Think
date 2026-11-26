@@ -27,7 +27,7 @@ export default async function PlanejamentoPage({ searchParams }: { searchParams:
     <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5">
       <div className="flex flex-wrap items-center gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Planejamento</h1>
+          <h1 className="text-3xl">Planejamento</h1>
           <p className="text-sm text-muted-foreground">
             Semana de {formatShortDate(week[0]!)} a {formatShortDate(week[6]!)}
           </p>

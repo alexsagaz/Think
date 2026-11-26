@@ -60,7 +60,7 @@ export function PlaceDialog({ item, defaultDate, onClose }: { item: UnplacedView
             </div>
           </div>
           {warnings && (
-            <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2 text-sm text-amber-950">
+            <div role="alert" className="rounded-md border border-tema-casa/60 bg-secondary p-2 text-sm text-ink">
               <p>Esse horário {warnings.join("; ")}.</p>
               <Button className="mt-2" size="xs" disabled={pending} onClick={() => place(true, true)}>
                 Encaixar mesmo assim

@@ -90,16 +90,23 @@ describe("integridade da rotina-base", () => {
 });
 
 describe("Fase 2A na rotina-base", () => {
-  it("bloco Casa 11:00–11:30 só nos dias do perfil padrão", () => {
+  it("bloco Casa pela manhã: 07:40–08:00 nos dias úteis e 09:30–11:00 no fim de semana", () => {
     for (const day of WEEKDAYS) {
       const casa = blocksForWeekday(routine, day).filter((b) => b.theme === "casa");
-      if ([1, 2, 3, 5].includes(day)) {
-        expect(casa).toHaveLength(1);
-        expect([casa[0]!.start, casa[0]!.end, casa[0]!.acceptsTasks]).toEqual([660, 690, true]);
-      } else {
-        expect(casa).toHaveLength(0);
-      }
+      expect(casa).toHaveLength(1);
+      const expected = day <= 5 ? [460, 480] : [570, 660];
+      expect([casa[0]!.start, casa[0]!.end, casa[0]!.acceptsTasks]).toEqual([...expected, true]);
     }
+  });
+
+  it("capacidade semanal dos blocos Casa cobre as tarefas de casa", () => {
+    const capacity = WEEKDAYS.flatMap((d) => blocksForWeekday(routine, d).filter((b) => b.theme === "casa")).reduce(
+      (s, b) => s + (b.end - b.start),
+      0,
+    );
+    const needed = ROTINA_BASE.recurring.reduce((s, r) => s + r.durationMin * r.weekdays.length, 0);
+    expect(capacity).toBe(280);
+    expect(capacity).toBeGreaterThanOrEqual(needed);
   });
 
   it("hábitos padrão: páginas matinais e academia; blocos pessoais sensíveis nunca", () => {

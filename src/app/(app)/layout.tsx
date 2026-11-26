@@ -19,7 +19,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="min-h-dvh">
       <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
-          <span className="font-semibold tracking-tight">Rotina</span>
+          <span className="font-serif text-xl italic">Rotina</span>
           <AppNav />
           <div className="ml-auto flex items-center gap-2">
             <QuickCapture projects={projects} />

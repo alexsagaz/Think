@@ -25,9 +25,9 @@ const OCC_LABEL: Record<string, string> = {
 };
 
 const CHIP: Record<string, string> = {
-  concluida: "bg-emerald-100 text-emerald-900",
-  concluido: "bg-emerald-100 text-emerald-900",
-  parcial: "bg-sky-100 text-sky-900",
+  concluida: "border border-tema-hobby/50 text-tema-hobby",
+  concluido: "border border-tema-hobby/50 text-tema-hobby",
+  parcial: "border border-tema-estudos/50 text-tema-estudos",
 };
 
 export default async function ComprometimentoPage({ searchParams }: { searchParams: Promise<{ semana?: string }> }) {
@@ -85,7 +85,7 @@ export default async function ComprometimentoPage({ searchParams }: { searchPara
     <div className="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex flex-wrap items-center gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Comprometimento</h1>
+          <h1 className="text-3xl">Comprometimento</h1>
           <p className="text-sm text-muted-foreground">
             Semana de {formatShortDate(week[0]!)} a {formatShortDate(week[6]!)} · parcial conta como avanço, cancelar não conta como falha.
           </p>
@@ -155,9 +155,9 @@ export default async function ComprometimentoPage({ searchParams }: { searchPara
                         {!c.applies ? (
                           <span className="text-muted-foreground/40">·</span>
                         ) : c.status === "concluido" ? (
-                          <span className="inline-block rounded bg-emerald-100 px-1.5 text-emerald-900" title="Feito">✓</span>
+                          <span className="inline-block rounded px-1.5 text-tema-hobby" title="Feito">✓</span>
                         ) : c.status === "parcial" ? (
-                          <span className="inline-block rounded bg-sky-100 px-1.5 text-sky-900" title="Parcial">◐</span>
+                          <span className="inline-block rounded px-1.5 text-tema-estudos" title="Parcial">◐</span>
                         ) : (
                           <span className="inline-block size-4 rounded border border-dashed align-middle" title={c.status ? ITEM_STATUS_LABEL[c.status] : "Sem registro"} />
                         )}

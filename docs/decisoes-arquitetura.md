@@ -132,6 +132,24 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
 43. **Captura rápida:** botão "+" e tecla `N`. Só o título é obrigatório. Uma tarefa sem tema, energia ou duração aparece como "a completar" e não entra nas sugestões automáticas.
 44. **Navegação com 6 áreas.** No celular vira uma barra inferior com rótulos curtos.
 
+## Fase 2A.2 — Redesenho (27/11/2026)
+
+45. **Estética "caderno de ateliê"** (escolha da usuária):
+    - fundo de papel quente e texto em tinta escura;
+    - títulos serifados e corpo sem serifa;
+    - linhas finas e separadores pontilhados;
+    - sem fundos coloridos nos blocos: a área aparece só como ponto ou fio lateral;
+    - tipos de bloco se distinguem pelo traço (âncora em linha cheia, referência em tracejado, remanejável com fio da área).
+46. **Rotinas como página de planner:** linha do tempo por perfil, em manhã, tarde e noite. Toque no bloco para editar.
+47. **Blocos Casa pela manhã** (escolha da usuária):
+    - 07:40–08:00 em todos os dias úteis (perfil padrão e quinta);
+    - 09:30–11:00 no fim de semana;
+    - o bloco das 11:00–11:30 foi removido;
+    - capacidade de cerca de 280 min por semana, contra ~210 min de tarefas de casa.
+48. **Áreas como etiquetas editáveis** (Entrega 2). Elas substituem os temas fixos, inclusive nos blocos, para haver um vocabulário só.
+49. **Captura em quatro modos** (entrada livre, tarefa, projeto e ideia), com **triagem por perguntas fixas** na Caixa de entrada. A sugestão por IA fica para a Fase 3.
+50. **Rituais de planejamento** (Entrega 3): semana em 4 passos, dia com aviso de excesso e encerramento opcional.
+
 ## Lacunas abertas (decidir no início da Fase 2)
 
 - ~~Tarefas domésticas sem bloco de tema `casa`~~: resolvido na decisão 36.

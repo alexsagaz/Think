@@ -51,7 +51,7 @@ export default async function HojePage() {
     <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5">
       <AutoRefresh />
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Hoje</h1>
+        <h1 className="text-3xl">Hoje</h1>
         <p className="text-sm text-muted-foreground">
           {WEEKDAY_LONG[day.weekday]}, {formatLongDate(day.date)} · {day.profile?.name ?? "Sem perfil"} · agora{" "}
           {formatHHMM(now.minutes)}

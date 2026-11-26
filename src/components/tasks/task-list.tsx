@@ -137,7 +137,7 @@ export function TaskList({ tasks, projects, today }: { tasks: TaskView[]; projec
                 </span>
                 {incomplete && t.status === "na_fila" && <span className="rounded border border-dashed px-1.5 py-0.5 text-xs text-muted-foreground">a completar</span>}
                 {days !== null && t.status !== "concluida" && (
-                  <span className={cn("rounded px-1.5 py-0.5 text-xs", days <= 2 ? "bg-amber-100 text-amber-900" : "bg-muted text-muted-foreground")}>
+                  <span className={cn("rounded px-1.5 py-0.5 text-xs", days <= 2 ? "bg-secondary border border-tema-casa/60 text-ink" : "bg-muted text-muted-foreground")}>
                     {days < 0 ? `prazo passou (${-days}d)` : days === 0 ? "prazo hoje" : `prazo em ${days}d`}
                   </span>
                 )}

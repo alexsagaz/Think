@@ -52,7 +52,7 @@ export default async function CalendarioPage({
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Calendário</h1>
+          <h1 className="text-3xl">Calendário</h1>
           <p className="text-sm text-muted-foreground">{title}</p>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">

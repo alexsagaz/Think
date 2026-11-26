@@ -19,18 +19,18 @@ export const KIND_ICON: Record<BlockKind, LucideIcon> = {
   remanejavel_semana: CalendarRange,
 };
 
-/** Estilo do cartão: o tipo define a forma; o tema define a cor. */
+/**
+ * Estilo do cartão ("caderno de ateliê"): papel com traço fino, sem fundo colorido.
+ * O tipo define o traço; a área aparece só como um fio na lateral.
+ */
 export function blockClasses(kind: BlockKind, theme: Theme | null): string {
+  const bar = theme ? `border-l-[3px] ${THEME_CLASSES[theme].bar}` : "border-l-[3px] border-l-stone-300";
   if (kind === "referencia_visual") {
-    return "border border-dashed border-stone-400/70 bg-background/60 text-muted-foreground";
+    return "border border-dashed border-rule bg-transparent text-muted-foreground";
   }
-  // A cor da barra lateral vem por último para não ser sobrescrita pela borda geral.
   if (kind === "ancora_fixa") {
-    const color = theme ? `${THEME_CLASSES[theme].tint} border-l-4 ${THEME_CLASSES[theme].bar}` : "bg-stone-200/80";
-    return `border border-stone-300 text-stone-800 ${color}`;
+    return `border border-rule bg-paper/60 text-ink/80 ${theme ? bar : ""}`;
   }
-  const t = theme ? THEME_CLASSES[theme] : null;
-  const color = t ? `${t.tint} ${t.bar}` : "bg-stone-100 border-l-stone-400";
   const edge = kind === "remanejavel_semana" ? "border-dashed" : "border-solid";
-  return `border ${edge} border-stone-300 border-l-4 text-stone-900 ${color}`;
+  return `border ${edge} border-rule bg-card text-ink ${bar}`;
 }

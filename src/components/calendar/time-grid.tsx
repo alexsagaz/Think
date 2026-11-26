@@ -161,12 +161,12 @@ export function TimeGrid({ days, profiles, mode, nowMinutes }: TimeGridProps) {
           {days.map((day) => (
             <div
               key={day.date}
-              className={cn("sticky top-0 z-20 border-b border-l bg-card px-2 py-1.5", day.isToday && "bg-amber-50")}
+              className={cn("sticky top-0 z-20 border-b border-l bg-card px-2 py-1.5", day.isToday && "bg-secondary")}
             >
               <div className="flex items-baseline gap-1.5 text-sm">
-                <span className="font-semibold">{WEEKDAY_SHORT[day.weekday]}</span>
+                <span className="font-serif text-base font-medium">{WEEKDAY_SHORT[day.weekday]}</span>
                 <span className="text-muted-foreground">{formatShortDate(day.date)}</span>
-                {day.isToday && <span className="ml-auto text-xs font-medium text-amber-700">hoje</span>}
+                {day.isToday && <span className="ml-auto text-xs italic text-muted-foreground">hoje</span>}
               </div>
               <div className="truncate text-xs text-muted-foreground">{day.profile?.name ?? "Sem perfil"}</div>
             </div>
@@ -344,7 +344,7 @@ function DayColumn({ day, height, hours, rangeStart, pxPerMin, nowMinutes, pendi
 
   return (
     <div
-      className={cn("relative border-l", day.isToday && "bg-amber-50/40")}
+      className={cn("relative border-l", day.isToday && "bg-secondary/40")}
       style={{ height }}
       onClick={(e) => {
         if (e.target !== e.currentTarget) return;
@@ -392,7 +392,7 @@ function DayColumn({ day, height, hours, rangeStart, pxPerMin, nowMinutes, pendi
             key={i.id}
             type="button"
             onClick={() => onOpenLoose(i)}
-            className="absolute z-[5] overflow-hidden rounded-md border border-dashed border-tema-casa bg-tema-casa/15 px-1.5 text-left text-[11px] leading-tight"
+            className="absolute z-[5] overflow-hidden rounded-md border border-dashed border-rule border-l-[3px] border-l-tema-casa bg-card px-1.5 text-left text-[11px] leading-tight"
             style={{
               top: (i.start - rangeStart) * pxPerMin,
               height: Math.max((i.end - i.start) * pxPerMin, 14),
@@ -408,11 +408,11 @@ function DayColumn({ day, height, hours, rangeStart, pxPerMin, nowMinutes, pendi
 
       {nowMinutes !== null && nowMinutes >= rangeStart && (
         <div
-          className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-red-500"
+          className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-ink/70"
           style={{ top: (nowMinutes - rangeStart) * pxPerMin }}
           aria-label={`Agora: ${formatHHMM(nowMinutes)}`}
         >
-          <span className="absolute -left-1 -top-1.5 size-2.5 rounded-full bg-red-500" />
+          <span className="absolute -left-1 -top-1.5 size-2.5 rounded-full bg-ink/70" />
         </div>
       )}
     </div>
@@ -456,7 +456,7 @@ function DraggableBlock({ plan, id, block, weekday, top, height, leftPct, widthP
         "absolute flex flex-col items-stretch justify-start overflow-hidden rounded-md px-1.5 text-left text-[11px] leading-tight shadow-xs outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-ring",
         blockClasses(block.kind, block.theme),
         isDragging && "z-30 shadow-lg ring-2 ring-primary/40",
-        moved && !isDragging && "opacity-80 ring-2 ring-amber-400",
+        moved && !isDragging && "opacity-80 ring-2 ring-tema-casa",
         "cursor-grab active:cursor-grabbing",
       )}
       style={{
@@ -479,7 +479,7 @@ function DraggableBlock({ plan, id, block, weekday, top, height, leftPct, widthP
         </span>
       )}
       {plan && duration >= 40 && !isDragging && planLabel(plan) && (
-        <span className={cn("block truncate", plan.specStatus === "vago" ? "italic text-amber-800" : "font-medium")}>{planLabel(plan)}</span>
+        <span className={cn("block truncate", plan.specStatus === "vago" ? "italic text-muted-foreground italic" : "font-medium")}>{planLabel(plan)}</span>
       )}
       {plan && duration >= 60 && !isDragging &&
         plan.children.slice(plan.focus ? 0 : 1, 3).map((c) => (

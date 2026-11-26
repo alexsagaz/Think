@@ -18,7 +18,7 @@ export default async function FilaPage() {
   return (
     <div className="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Fila de tarefas</h1>
+        <h1 className="text-3xl">Fila de tarefas</h1>
         <p className="text-sm text-muted-foreground">
           Seu repositório de tarefas. Capture rápido e complete depois. Para encaixar uma tarefa num bloco, use o ícone de calendário.
         </p>

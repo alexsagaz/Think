@@ -98,6 +98,11 @@ function block(
   };
 }
 
+// Bloco Casa (decisão da usuária, 27/11/2026): manhã nos dias úteis, mais longo no fim de semana.
+const casaNotes = "Tarefas de casa recorrentes (plantas, roupas, limpeza).";
+const casaManha = block("Casa", "07:40", "08:00", "remanejavel_dia", 3, { theme: "casa", acceptsTasks: true, notes: casaNotes });
+const casaFimDeSemana = block("Casa", "09:30", "11:00", "remanejavel_dia", 3, { theme: "casa", acceptsTasks: true, notes: casaNotes });
+
 // Âncoras da manhã (comuns a dias úteis e quinta)
 const astaManha = block("Alimentar Asta e tomar remédios", "06:00", "06:15", "ancora_fixa", 2);
 const cassioAsta = block("Cássio limpa o Asta", "06:30", "06:45", "referencia_visual", null);
@@ -170,11 +175,7 @@ export const ROTINA_BASE: RotinaBaseSeed = {
         blocoTematico(2, "artesanato", "Artesanato"),
         blocoTematico(3, "edicao", "Edição"),
         blocoTematico(5, "artesanato", "Artesanato"),
-        block("Casa", "11:00", "11:30", "remanejavel_dia", 3, {
-          theme: "casa",
-          acceptsTasks: true,
-          notes: "Tarefas de casa recorrentes (plantas, roupas, limpeza).",
-        }),
+        casaManha,
         ...tardeENoite,
       ],
     },
@@ -186,6 +187,7 @@ export const ROTINA_BASE: RotinaBaseSeed = {
         astaManha,
         cassioAsta,
         paginasMatinais,
+        casaManha,
         { ...academia, notes: "Configurável na quinta: mais cedo, encurtado ou folga (desative o bloco). Inclui 15 min com o Asta." },
         banho,
         block("Janela de preparo", "09:30", "10:30", "ancora_fixa", 3, {
@@ -204,6 +206,7 @@ export const ROTINA_BASE: RotinaBaseSeed = {
         cassioAsta,
         { ...paginasMatinais, active: false, notes: "Desativado por padrão no fim de semana. Ative se quiser." },
         banho,
+        casaFimDeSemana,
         block("Preparar almoço + brincar com Asta", "11:30", "12:00", "ancora_fixa", 3),
         block("Almoço + alimentar Asta", "12:00", "12:45", "ancora_fixa", 3),
         block("Pausa pessoal, higiene e descanso", "13:45", "15:00", "ancora_fixa", 2),

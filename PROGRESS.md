@@ -46,6 +46,13 @@
 - **Tempo de casa:** os blocos Casa somam 120 min por semana, e a casa pede cerca de 210 min. Avaliar no uso se vale criar mais blocos Casa.
 - **Provedor de e-mail** (Fase 4) e **região do banco** (avaliar São Paulo).
 
+## Fase 2A.2 — Redesenho (em andamento, 27/11/2026)
+- **Entrega 1:** estética de caderno, Rotinas novas e blocos Casa pela manhã.
+- **Entrega 2:** áreas, captura com triagem, projetos, ideias, compras e lembretes.
+- **Entrega 3:** rituais de planejamento.
+
+**Decisões:** 45 a 50 em `docs/decisoes-arquitetura.md`.
+
 ## Próximas fases
 - Fase 2 — Fila de pendências, especificação prévia e motor de planejamento.
 - Fase 3 — IA (Claude + Gemini) e imprevistos.

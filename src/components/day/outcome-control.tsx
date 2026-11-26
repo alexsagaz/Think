@@ -14,8 +14,8 @@ export type OutcomeTarget = { kind: "item"; itemId: string } | { kind: "block"; 
 
 const STATUS_STYLE: Record<ItemStatus, string> = {
   planejado: "",
-  concluido: "bg-emerald-50 text-emerald-800 border-emerald-200",
-  parcial: "bg-sky-50 text-sky-800 border-sky-200",
+  concluido: "bg-card text-tema-hobby border-tema-hobby/50",
+  parcial: "bg-card text-tema-estudos border-tema-estudos/50",
   adiado: "bg-stone-100 text-stone-700 border-stone-200",
   cancelado: "bg-stone-100 text-stone-600 border-stone-200",
   nao_iniciado: "bg-stone-100 text-stone-700 border-stone-200",
