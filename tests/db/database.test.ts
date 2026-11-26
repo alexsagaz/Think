@@ -85,22 +85,27 @@ afterAll(async () => {
 });
 
 describe("migrations", () => {
-  it("criam as 12 tabelas do núcleo com RLS ativo", async () => {
+  it("criam as 17 tabelas com RLS ativo", async () => {
     const { rows } = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select c.relname, c.relrowsecurity
          from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where n.nspname = 'public' and c.relkind = 'r' order by c.relname`,
     );
     expect(rows.map((r) => r.relname)).toEqual([
+      "areas",
       "execution_records",
+      "ideas",
+      "inbox_items",
       "integrations",
       "planning_proposals",
       "projects",
       "recurring_activities",
       "recurring_occurrences",
+      "reminders",
       "routine_blocks",
       "routine_profiles",
       "scheduled_items",
+      "shopping_items",
       "task_sessions",
       "tasks",
       "user_preferences",
@@ -595,5 +600,84 @@ describe("migration casa_manha (conta existente)", () => {
       ["weekend_light", "09:30:00", "11:00:00"],
     ]);
     expect(rows.find((r) => r.key === "standard")!.id).toBe(old);
+  });
+});
+
+describe("áreas, captura e triagem", () => {
+  it("seed cria as 9 áreas e liga blocos e recorrências (edição → criação de conteúdo)", async () => {
+    const res = await asUser(USER_A, async (c) => {
+      const areas = (await c.query("select name from public.areas order by position")).rows.map((r) => r.name);
+      const edicao = (
+        await c.query("select a.name from public.routine_blocks b join public.areas a on a.id = b.area_id where b.title = 'Bloco temático — Edição'")
+      ).rows[0]?.name;
+      const casa = (
+        await c.query("select count(*)::int n from public.recurring_activities r join public.areas a on a.id = r.area_id where a.name = 'Casa'")
+      ).rows[0].n;
+      const semArea = (await c.query("select count(*)::int n from public.routine_blocks where theme is not null and area_id is null")).rows[0].n;
+      return { areas, edicao, casa, semArea };
+    });
+    expect(res.areas).toEqual(["Casa", "Relacionamentos", "Estudos", "You Bloom", "Artesanato", "Criação de conteúdo", "Saúde mental", "Saúde física", "Hobby"]);
+    expect(res.edicao).toBe("Criação de conteúdo");
+    expect(res.casa).toBe(9);
+    expect(res.semArea).toBe(0);
+  });
+
+  it("triagem cria o item certo e marca a entrada como triada", async () => {
+    const res = await asUser(USER_A, async (c) => {
+      const area = (await c.query("select id from public.areas where name = 'You Bloom'")).rows[0].id;
+      const add = async (text: string) => (await c.query("insert into public.inbox_items (text) values ($1) returning id", [text])).rows[0].id;
+      const a = await add("comprar linha de bordar verde");
+      const b = await add("lançar coleção de bastidores");
+      const d = await add("ligar para a vet sexta");
+      const e = await add("bobagem");
+      await c.query("select public.triar_item($1, 'compra', '{}'::jsonb)", [a]);
+      const pid = (
+        await c.query("select public.triar_item($1, 'projeto', $2::jsonb) as id", [b, JSON.stringify({ area_id: area, goal: "Lançar em março", steps: ["Definir peças", "Fotografar"] })])
+      ).rows[0].id;
+      await c.query("select public.triar_item($1, 'lembrete', $2::jsonb)", [d, JSON.stringify({ title: "Ligar para a vet", remind_on: "2026-11-27", remind_at: "10:00" })]);
+      await c.query("select public.triar_item($1, 'descartar', '{}'::jsonb)", [e]);
+      const steps = (await c.query("select title, area_id = $2 as mesma_area from public.tasks where project_id = $1 order by title", [pid, area])).rows;
+      const statuses = (await c.query("select status, result_type from public.inbox_items order by created_at")).rows;
+      const compras = (await c.query("select title from public.shopping_items")).rows.map((r) => r.title);
+      const lembrete = (await c.query("select title, remind_on::text, remind_at::text from public.reminders")).rows[0];
+      return { steps, statuses, compras, lembrete };
+    });
+    expect(res.steps).toEqual([
+      { title: "Definir peças", mesma_area: true },
+      { title: "Fotografar", mesma_area: true },
+    ]);
+    expect(res.statuses.map((s) => s.status)).toEqual(["triada", "triada", "triada", "descartada"]);
+    expect(res.compras).toEqual(["comprar linha de bordar verde"]);
+    expect(res.lembrete).toEqual({ title: "Ligar para a vet", remind_on: "2026-11-27", remind_at: "10:00:00" });
+  });
+
+  it("não tria duas vezes, exige data no lembrete e isola por usuária", async () => {
+    const item = await asUser(USER_A, async (c) => (await c.query("insert into public.inbox_items (text) values ('x') returning id")).rows[0].id, { commit: true });
+    await expectSqlError("P0001", () => asUser(USER_A, (c) => c.query("select public.triar_item($1, 'lembrete', '{}'::jsonb)", [item])));
+    await expectSqlError("P0001", () => asUser(USER_B, (c) => c.query("select public.triar_item($1, 'compra', '{}'::jsonb)", [item])));
+    const seen = await asUser(USER_B, async (c) => (await c.query("select count(*)::int n from public.inbox_items")).rows[0].n);
+    expect(seen).toBe(0);
+  });
+
+  it("migration converte temas de conta existente em áreas", async () => {
+    const D = randomUUID();
+    await db.query("insert into auth.users (id, email) values ($1, 'd@exemplo.test')", [D]);
+    await db.query("insert into public.routine_profiles (user_id, key, name, weekdays) values ($1, 'standard', 'P', '{1}')", [D]);
+    const p = (await db.query("select id from public.routine_profiles where user_id = $1", [D])).rows[0].id;
+    await db.query(
+      "insert into public.routine_blocks (user_id, profile_id, title, start_time, end_time, kind, theme) values ($1, $2, 'Edição', '09:30', '11:00', 'remanejavel_semana', 'edicao'), ($1, $2, 'Estudos', '17:00', '18:00', 'remanejavel_dia', 'estudos')",
+      [D, p],
+    );
+    await db.query("insert into public.tasks (user_id, title, theme) values ($1, 'Bordar', 'artesanato')", [D]);
+    const sql = readFileSync(join(migrationsDir, "20261127000002_areas_captura.sql"), "utf8");
+    const conversion = sql.slice(sql.indexOf("insert into public.areas (user_id, name, color, legacy_theme, position)\nselect u.user_id"), sql.indexOf("-- ---------- Seed: cria as áreas"));
+    await db.query(conversion);
+    const blocks = (await db.query("select b.title, a.name from public.routine_blocks b join public.areas a on a.id = b.area_id where b.user_id = $1 order by b.title", [D])).rows;
+    const task = (await db.query("select a.name from public.tasks t join public.areas a on a.id = t.area_id where t.user_id = $1", [D])).rows[0].name;
+    expect(blocks).toEqual([
+      { title: "Edição", name: "Criação de conteúdo" },
+      { title: "Estudos", name: "Estudos" },
+    ]);
+    expect(task).toBe("Artesanato");
   });
 });

@@ -46,7 +46,7 @@ import type { BlockPlanView, ItemView } from "@/components/day/types";
 import { BlockDialog } from "./block-dialog";
 import { blockClasses, KIND_ICON } from "./block-style";
 import { ConflictList } from "./conflict-list";
-import type { BlockView, DayColumnView, NewBlockDraft, ProfileView } from "./types";
+import type { AreaView, BlockView, DayColumnView, NewBlockDraft, ProfileView } from "./types";
 
 const SNAP = 5;
 
@@ -64,12 +64,13 @@ interface PendingMove {
 export interface TimeGridProps {
   days: DayColumnView[];
   profiles: ProfileView[];
+  areas: AreaView[];
   mode: "dia" | "semana";
   /** Minuto atual do dia (para a linha de "agora") ou `null`. */
   nowMinutes: number | null;
 }
 
-export function TimeGrid({ days, profiles, mode, nowMinutes }: TimeGridProps) {
+export function TimeGrid({ days, profiles, areas, mode, nowMinutes }: TimeGridProps) {
   const pxPerMin = mode === "dia" ? 1.6 : 1.3;
   const allBlocks = days.flatMap((d) => d.blocks);
   const rangeStart = Math.min(6 * 60, ...allBlocks.map((b) => Math.floor(b.start / 60) * 60));
@@ -309,6 +310,7 @@ export function TimeGrid({ days, profiles, mode, nowMinutes }: TimeGridProps) {
         open={dialog !== null}
         onOpenChange={(o) => !o && setDialog(null)}
         profiles={profiles}
+        areas={areas}
         block={dialog?.block ?? null}
         draft={dialog?.draft ?? null}
       />
@@ -454,7 +456,7 @@ function DraggableBlock({ plan, id, block, weekday, top, height, leftPct, widthP
       onClick={onOpen}
       className={cn(
         "absolute flex flex-col items-stretch justify-start overflow-hidden rounded-md px-1.5 text-left text-[11px] leading-tight shadow-xs outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-ring",
-        blockClasses(block.kind, block.theme),
+        blockClasses(block.kind, block.area?.color ?? null),
         isDragging && "z-30 shadow-lg ring-2 ring-primary/40",
         moved && !isDragging && "opacity-80 ring-2 ring-tema-casa",
         "cursor-grab active:cursor-grabbing",
@@ -466,7 +468,7 @@ function DraggableBlock({ plan, id, block, weekday, top, height, leftPct, widthP
         width: `calc(${widthPct}% - 4px)`,
         transform: transform ? `translate3d(0, ${transform.y}px, 0)` : undefined,
       }}
-      aria-label={`${block.title}, ${range}, ${KIND_LABEL[block.kind]}${block.theme ? `, tema ${THEME_LABEL[block.theme]}` : ""}`}
+      aria-label={`${block.title}, ${range}, ${KIND_LABEL[block.kind]}${block.area ? `, área ${block.area.name}` : ""}`}
     >
       <span className={cn("flex items-center gap-1", duration >= 25 ? "pt-1" : "py-0")}>
         <Icon className="size-3 shrink-0 opacity-70" aria-hidden />
@@ -475,7 +477,7 @@ function DraggableBlock({ plan, id, block, weekday, top, height, leftPct, widthP
       {(duration >= 25 || isDragging) && (
         <span className="block truncate tabular-nums opacity-75">
           {range}
-          {!compact && block.theme ? ` · ${THEME_LABEL[block.theme]}` : ""}
+          {!compact && block.area ? ` · ${block.area.name}` : ""}
         </span>
       )}
       {plan && duration >= 40 && !isDragging && planLabel(plan) && (

@@ -12,7 +12,7 @@ import {
   unallocateItem,
   updateBlockInstancePlan,
 } from "@/lib/db/day";
-import { loadPreferences, loadRecurring, loadRoutine } from "@/lib/db/routine";
+import { casaAreaId, loadPreferences, loadRecurring, loadRoutine } from "@/lib/db/routine";
 import {
   allocateInputSchema,
   blockExecutionInputSchema,
@@ -84,7 +84,7 @@ export async function getBlockSuggestionsAction(input: { blockId: string; date: 
     const block = blockOfDay(routine, parsed.data.blockId, parsed.data.date);
     const occupied = childrenOf(items, block.id);
     const curve = prefs?.energyCurve ?? [];
-    const views = toTaskViews([...tasks].sort(compareTasks), projects);
+    const views = toTaskViews([...tasks].sort(compareTasks), projects, routine.areas ?? []);
     const suggested: TaskView[] = [];
     const others: BlockSuggestions["others"] = [];
     for (const t of views) {
@@ -177,9 +177,10 @@ export async function placeOccurrenceAction(
     const activity = activities.find((a) => a.id === (occRes.data as { activity_id: string }).activity_id);
     const duration = activity?.durationMin ?? 15;
     const day = projectDay(routine, date);
+    const casaId = casaAreaId(routine.areas ?? []);
 
     if (start === null) {
-      for (const { block } of day.items.filter((i) => i.block.theme === "casa")) {
+      for (const { block } of day.items.filter((i) => casaId !== null && i.block.areaId === casaId)) {
         const slot = firstSlot(block, childrenOf(items, block.id), duration);
         if (slot) {
           await placeOccurrence(db, { occurrenceId, blockId: block.id, date, start: slot.start, end: slot.end, timezone });

@@ -318,6 +318,7 @@ export function seedToRoutine(seed: RotinaBaseSeed = ROTINA_BASE): Routine {
         active: b.active,
         notes: b.notes,
         isHabit: b.isHabit,
+        areaId: b.theme ? `area:${b.theme === "edicao" ? "conteudo" : b.theme}` : null,
       })),
     ),
   };

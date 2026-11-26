@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { endsAfterStart, isValidHHMM, parseHHMM } from "@/lib/scheduler/time";
 import {
+  AREA_COLORS,
   BLOCK_KINDS,
   ENERGY_LEVELS,
   ITEM_SOURCES,
@@ -14,6 +15,7 @@ import {
   TASK_STATUSES,
   THEMES,
   WEEKDAYS,
+  type Area,
   type Occurrence,
   type RecurringActivity,
   type Task,
@@ -59,6 +61,7 @@ export const blockRowSchema = z
     active: z.boolean(),
     notes: z.string().nullable(),
     is_habit: z.boolean(),
+    area_id: z.uuid().nullable().optional(),
   })
   .transform(
     (r): RoutineBlock => ({
@@ -75,6 +78,7 @@ export const blockRowSchema = z
       active: r.active,
       notes: r.notes,
       isHabit: r.is_habit,
+      areaId: r.area_id ?? null,
     }),
   );
 
@@ -91,6 +95,7 @@ export const recurringRowSchema = z
     energy_level: energySchema.nullable(),
     notes: z.string().nullable(),
     active: z.boolean(),
+    area_id: z.uuid().nullable().optional(),
   })
   .transform(
     (r): RecurringActivity => ({
@@ -105,6 +110,7 @@ export const recurringRowSchema = z
       energyLevel: r.energy_level,
       notes: r.notes,
       active: r.active,
+      areaId: r.area_id ?? null,
     }),
   );
 
@@ -143,7 +149,7 @@ export const blockInputSchema = z
     start: hhmmSchema,
     end: hhmmSchema,
     kind: kindSchema,
-    theme: themeSchema.nullable(),
+    areaId: z.uuid().nullable(),
     energyLevel: energySchema.nullable(),
     acceptsTasks: z.boolean(),
     active: z.boolean(),
@@ -190,9 +196,44 @@ export const toggleActiveInputSchema = z.object({ blockId: z.uuid(), active: z.b
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
+export const PROJECT_STATUSES = ["ideia", "ativo", "pausado", "concluido"] as const;
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+
 export const projectRowSchema = z
-  .object({ id: z.uuid(), name: z.string(), theme: themeSchema.nullable(), archived: z.boolean() })
-  .transform((r) => ({ id: r.id, name: r.name, theme: r.theme, archived: r.archived }));
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    archived: z.boolean(),
+    status: z.enum(PROJECT_STATUSES),
+    goal: z.string().nullable(),
+    notes: z.string().nullable(),
+    area_id: z.uuid().nullable(),
+  })
+  .transform((r) => ({ id: r.id, name: r.name, archived: r.archived, status: r.status, goal: r.goal, notes: r.notes, areaId: r.area_id }));
+
+export const areaRowSchema = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    color: z.enum(AREA_COLORS),
+    icon: z.string().nullable(),
+    position: z.number().int(),
+    archived: z.boolean(),
+    hidden_in_stats: z.boolean(),
+    legacy_theme: z.string().nullable(),
+  })
+  .transform(
+    (r): Area => ({
+      id: r.id,
+      name: r.name,
+      color: r.color,
+      icon: r.icon,
+      position: r.position,
+      archived: r.archived,
+      hiddenInStats: r.hidden_in_stats,
+      legacyTheme: r.legacy_theme,
+    }),
+  );
 export type Project = z.output<typeof projectRowSchema>;
 
 export const taskRowSchema = z
@@ -201,6 +242,7 @@ export const taskRowSchema = z
     title: z.string(),
     notes: z.string().nullable(),
     theme: themeSchema.nullable(),
+    area_id: z.uuid().nullable(),
     project_id: z.uuid().nullable(),
     priority: z.number().int(),
     energy_level: energySchema.nullable(),
@@ -219,6 +261,7 @@ export const taskRowSchema = z
       title: r.title,
       notes: r.notes,
       theme: r.theme,
+      areaId: r.area_id,
       projectId: r.project_id,
       priority: r.priority,
       energyLevel: r.energy_level,
@@ -286,7 +329,7 @@ export const taskInputSchema = z.object({
   id: z.uuid().optional(),
   title: z.string().trim().min(1, "Informe um título.").max(200, "Use no máximo 200 caracteres."),
   notes: optionalText(4000),
-  theme: themeSchema.nullable().optional().transform((v) => v ?? null),
+  areaId: z.uuid().nullable().optional().transform((v) => v ?? null),
   projectId: z.uuid().nullable().optional().transform((v) => v ?? null),
   newProjectName: optionalText(80),
   priority: z.number().int().min(1).max(5).default(3),

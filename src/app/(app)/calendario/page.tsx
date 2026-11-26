@@ -7,7 +7,7 @@ import { UnplacedList } from "@/components/day/unplaced-list";
 import { loadDayPlans } from "@/lib/day/load";
 import { Button } from "@/components/ui/button";
 import { getAppContext } from "@/lib/app-context";
-import { toDayColumns, toProfileView } from "@/lib/calendar/views";
+import { toAreaView, toDayColumns, toProfileView } from "@/lib/calendar/views";
 import { loadRoutine } from "@/lib/db/routine";
 import { formatLongDate, formatShortDate, WEEKDAY_LONG } from "@/lib/labels";
 import { projectDay, projectWeek } from "@/lib/scheduler/projection";
@@ -98,6 +98,7 @@ export default async function CalendarioPage({
         key={`${mode}-${date}`}
         days={days}
         profiles={routine.profiles.map(toProfileView)}
+        areas={(routine.areas ?? []).filter((a) => !a.archived).map(toAreaView)}
         mode={mode}
         nowMinutes={days.some((d) => d.isToday) ? now.minutes : null}
       />

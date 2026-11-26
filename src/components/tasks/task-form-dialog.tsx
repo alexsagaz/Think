@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { saveTaskAction } from "@/app/(app)/task-actions";
 import type { TaskView } from "@/components/day/types";
+import type { AreaView } from "@/components/calendar/types";
+import { AreaSelect } from "@/components/areas/area-ui";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -12,13 +14,13 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { Project } from "@/lib/db/schemas";
-import { ENERGY_LABEL, PRIORITY_LABEL, THEME_LABEL } from "@/lib/labels";
-import { ENERGY_LEVELS, THEMES } from "@/lib/scheduler/types";
+import { ENERGY_LABEL, PRIORITY_LABEL } from "@/lib/labels";
+import { ENERGY_LEVELS } from "@/lib/scheduler/types";
 
 interface FormState {
   title: string;
   notes: string;
-  theme: string;
+  areaId: string | null;
   project: string; // id | "none" | "new"
   newProject: string;
   priority: string;
@@ -29,12 +31,12 @@ interface FormState {
   minSession: string;
 }
 
-function initial(task: TaskView | null): FormState {
+function initial(task: TaskView | null, initialTitle = "", projectId: string | null = null): FormState {
   return {
-    title: task?.title ?? "",
+    title: task?.title ?? initialTitle,
     notes: task?.notes ?? "",
-    theme: task?.theme ?? "none",
-    project: task?.projectId ?? "none",
+    areaId: task?.areaId ?? null,
+    project: task?.projectId ?? projectId ?? "none",
     newProject: "",
     priority: String(task?.priority ?? 3),
     energy: task?.energyLevel ? String(task.energyLevel) : "none",
@@ -50,16 +52,22 @@ export function TaskFormDialog({
   onOpenChange,
   task,
   projects,
+  areas,
   compact = false,
+  initialTitle = "",
+  projectId = null,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   task: TaskView | null;
   projects: Project[];
+  areas: AreaView[];
   /** Captura rápida: só o título visível no início. */
   compact?: boolean;
+  initialTitle?: string;
+  projectId?: string | null;
 }) {
-  const [form, setForm] = useState<FormState>(() => initial(task));
+  const [form, setForm] = useState<FormState>(() => initial(task, initialTitle, projectId));
   const [expanded, setExpanded] = useState(!compact);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
@@ -67,11 +75,11 @@ export function TaskFormDialog({
 
   useEffect(() => {
     if (open) {
-      setForm(initial(task));
+      setForm(initial(task, initialTitle, projectId));
       setExpanded(!compact);
       setErrors({});
     }
-  }, [open, task, compact]);
+  }, [open, task, compact, initialTitle, projectId]);
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -81,7 +89,7 @@ export function TaskFormDialog({
         id: task?.id,
         title: form.title,
         notes: form.notes,
-        theme: form.theme === "none" ? null : (form.theme as (typeof THEMES)[number]),
+        areaId: form.areaId,
         projectId: form.project !== "none" && form.project !== "new" ? form.project : null,
         newProjectName: form.project === "new" ? form.newProject : null,
         priority: Number(form.priority),
@@ -108,7 +116,7 @@ export function TaskFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{task ? "Editar tarefa" : compact ? "Captura rápida" : "Nova tarefa"}</DialogTitle>
+          <DialogTitle>{task ? "Editar tarefa" : "Nova tarefa"}</DialogTitle>
           <DialogDescription>
             {task ? "Ajuste os detalhes da tarefa." : "Só o título é obrigatório. O resto pode ser completado depois na Fila."}
           </DialogDescription>
@@ -128,20 +136,14 @@ export function TaskFormDialog({
 
           {!expanded ? (
             <button type="button" className="justify-self-start text-sm text-muted-foreground underline underline-offset-2" onClick={() => setExpanded(true)}>
-              Adicionar detalhes (tema, energia, duração, prazo)
+              Adicionar detalhes (área, energia, duração, prazo)
             </button>
           ) : (
             <>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="grid gap-1.5">
-                  <Label>Tema</Label>
-                  <Select value={form.theme} onValueChange={(v) => set("theme", v)}>
-                    <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">Sem tema</SelectItem>
-                      {THEMES.map((t) => <SelectItem key={t} value={t}>{THEME_LABEL[t]}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                  <Label>Área</Label>
+                  <AreaSelect areas={areas} value={form.areaId} onChange={(v) => set("areaId", v)} />
                 </div>
                 <div className="grid gap-1.5">
                   <Label>Energia que pede</Label>

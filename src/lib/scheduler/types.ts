@@ -28,6 +28,22 @@ export const THEMES = [
 export type Theme = (typeof THEMES)[number];
 
 /** Energia: 1 = muito baixa … 5 = muito alta. */
+/** Cores disponíveis para as áreas (paleta terrosa do caderno). */
+export const AREA_COLORS = ["terracota", "salvia", "ocre", "ameixa", "ardosia", "petroleo", "rosa", "areia", "musgo"] as const;
+export type AreaColor = (typeof AREA_COLORS)[number];
+
+/** Área da vida (etiqueta editável): Casa, Estudos, You Bloom… */
+export interface Area {
+  id: string;
+  name: string;
+  color: AreaColor;
+  icon: string | null;
+  position: number;
+  archived: boolean;
+  hiddenInStats: boolean;
+  legacyTheme: string | null;
+}
+
 export const ENERGY_LEVELS = [1, 2, 3, 4, 5] as const;
 export type EnergyLevel = (typeof ENERGY_LEVELS)[number];
 
@@ -61,11 +77,14 @@ export interface RoutineBlock {
   notes: string | null;
   /** Acompanhado como hábito no registro de execução. */
   isHabit: boolean;
+  /** Área (etiqueta). `theme` fica só como histórico. */
+  areaId: string | null;
 }
 
 export interface Routine {
   profiles: RoutineProfile[];
   blocks: RoutineBlock[];
+  areas?: Area[];
 }
 
 /** Faixa da curva de energia disponível ao longo do dia. */
@@ -88,6 +107,7 @@ export interface RecurringActivity {
   energyLevel: EnergyLevel | null;
   notes: string | null;
   active: boolean;
+  areaId: string | null;
 }
 
 export interface UserPreferences {
@@ -139,6 +159,7 @@ export interface Task {
   title: string;
   notes: string | null;
   theme: Theme | null;
+  areaId: string | null;
   projectId: string | null;
   priority: number;
   energyLevel: EnergyLevel | null;

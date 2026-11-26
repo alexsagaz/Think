@@ -1,11 +1,11 @@
 /** Montagem das visões por data (servidor → componentes). Sem rede. */
 import type { BlockPlanView, DayPlanView, ItemView, TaskView, UnplacedView } from "@/components/day/types";
-import { toBlockView } from "@/lib/calendar/views";
+import { areaViewOf, toBlockView } from "@/lib/calendar/views";
 import type { Project } from "@/lib/db/schemas";
 import { buildDayPlan } from "@/lib/scheduler/day-plan";
 import type { ProjectedDay } from "@/lib/scheduler/projection";
 import { addDays } from "@/lib/scheduler/time";
-import type { DayItem, Occurrence, RecurringActivity, Routine, Task } from "@/lib/scheduler/types";
+import type { Area, DayItem, Occurrence, RecurringActivity, Routine, Task } from "@/lib/scheduler/types";
 
 export function toItemView(i: DayItem): ItemView {
   return {
@@ -73,6 +73,10 @@ export function carryForwardFilter(date: string) {
   return (o: Occurrence) => o.plannedDate <= date && o.plannedDate >= from;
 }
 
-export function toTaskViews(tasks: readonly Task[], projects: readonly Project[]): TaskView[] {
-  return tasks.map((t) => ({ ...t, projectName: projects.find((p) => p.id === t.projectId)?.name ?? null }));
+export function toTaskViews(tasks: readonly Task[], projects: readonly Project[], areas: readonly Area[] = []): TaskView[] {
+  return tasks.map((t) => ({
+    ...t,
+    projectName: projects.find((p) => p.id === t.projectId)?.name ?? null,
+    area: areaViewOf(t.areaId, areas),
+  }));
 }

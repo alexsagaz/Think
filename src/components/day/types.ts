@@ -1,4 +1,4 @@
-import type { BlockView } from "@/components/calendar/types";
+import type { AreaView, BlockView } from "@/components/calendar/types";
 import type { ChecklistStep, ItemSource, ItemStatus, OccurrenceStatus, Task, Theme } from "@/lib/scheduler/types";
 
 export interface ItemView {
@@ -44,4 +44,5 @@ export interface DayPlanView {
 
 export interface TaskView extends Task {
   projectName: string | null;
+  area: AreaView | null;
 }

@@ -1,7 +1,7 @@
-import { KIND_DESCRIPTION, KIND_LABEL, THEME_LABEL } from "@/lib/labels";
-import { BLOCK_KINDS, THEMES } from "@/lib/scheduler/types";
+import { KIND_DESCRIPTION, KIND_LABEL } from "@/lib/labels";
+import { BLOCK_KINDS } from "@/lib/scheduler/types";
 import { cn } from "@/lib/utils";
-import { blockClasses, KIND_ICON, THEME_CLASSES } from "./block-style";
+import { blockClasses, KIND_ICON } from "./block-style";
 
 export function CalendarLegend({ className }: { className?: string }) {
   return (
@@ -24,14 +24,10 @@ export function CalendarLegend({ className }: { className?: string }) {
             );
           })}
         </ul>
-        <ul className="flex flex-wrap content-start gap-x-4 gap-y-1.5">
-          {THEMES.map((theme) => (
-            <li key={theme} className="flex items-center gap-1.5">
-              <span className={cn("size-3 rounded-full", THEME_CLASSES[theme].dot)} aria-hidden />
-              {THEME_LABEL[theme]}
-            </li>
-          ))}
-        </ul>
+        <p className="text-sm text-muted-foreground">
+          O ponto e o fio colorido indicam a <strong className="font-medium text-foreground">área</strong> do bloco. As áreas e as cores são
+          editadas em Rotinas.
+        </p>
       </div>
     </details>
   );

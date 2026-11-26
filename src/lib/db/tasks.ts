@@ -6,7 +6,7 @@ import { DbError, toDbError } from "./errors";
 import { projectRowSchema, taskRowSchema, type Project, type taskInputSchema } from "./schemas";
 
 const TASK_COLUMNS =
-  "id, title, notes, theme, project_id, priority, energy_level, estimated_min, deadline_at, divisibility, min_session_min, status, times_postponed, queued_at, task_sessions(minutes)";
+  "id, title, notes, theme, area_id, project_id, priority, energy_level, estimated_min, deadline_at, divisibility, min_session_min, status, times_postponed, queued_at, task_sessions(minutes)";
 
 function parse<T>(schema: z.ZodType<T>, rows: unknown, action: string): T[] {
   const r = z.array(schema).safeParse(rows ?? []);
@@ -29,16 +29,16 @@ export async function getTask(db: SupabaseClient, id: string): Promise<Task | nu
 }
 
 export async function listProjects(db: SupabaseClient): Promise<Project[]> {
-  const { data, error } = await db.from("projects").select("id, name, theme, archived").order("name");
+  const { data, error } = await db.from("projects").select("id, name, archived, status, goal, notes, area_id").order("name");
   if (error) throw toDbError("Carregar projetos", error);
   return parse(projectRowSchema, data, "Carregar projetos");
 }
 
-async function ensureProject(db: SupabaseClient, name: string, theme: string | null): Promise<string> {
+async function ensureProject(db: SupabaseClient, name: string, areaId: string | null): Promise<string> {
   const existing = await db.from("projects").select("id").eq("name", name).maybeSingle();
   if (existing.error) throw toDbError("Criar projeto", existing.error);
   if (existing.data) return z.object({ id: z.uuid() }).parse(existing.data).id;
-  const { data, error } = await db.from("projects").insert({ name, theme }).select("id").single();
+  const { data, error } = await db.from("projects").insert({ name, area_id: areaId }).select("id").single();
   if (error) throw toDbError("Criar projeto", error);
   return z.object({ id: z.uuid() }).parse(data).id;
 }
@@ -51,11 +51,11 @@ function deadlineToTimestamp(date: string | null): string | null {
 }
 
 export async function saveTask(db: SupabaseClient, input: ValidTaskInput): Promise<string> {
-  const projectId = input.newProjectName ? await ensureProject(db, input.newProjectName, input.theme) : input.projectId;
+  const projectId = input.newProjectName ? await ensureProject(db, input.newProjectName, input.areaId) : input.projectId;
   const row = {
     title: input.title,
     notes: input.notes,
-    theme: input.theme,
+    area_id: input.areaId,
     project_id: projectId,
     priority: input.priority,
     energy_level: input.energyLevel,

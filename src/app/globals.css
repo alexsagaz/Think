@@ -37,6 +37,15 @@
   --color-tema-estudos: oklch(0.52 0.06 205);
   --color-tema-casa: oklch(0.66 0.09 80);
   --color-tema-pessoal: oklch(0.58 0.08 15);
+  --color-area-terracota: oklch(0.58 0.1 45);
+  --color-area-salvia: oklch(0.6 0.06 150);
+  --color-area-ocre: oklch(0.66 0.09 80);
+  --color-area-ameixa: oklch(0.5 0.08 330);
+  --color-area-ardosia: oklch(0.52 0.06 255);
+  --color-area-petroleo: oklch(0.52 0.06 205);
+  --color-area-rosa: oklch(0.63 0.08 10);
+  --color-area-areia: oklch(0.7 0.05 70);
+  --color-area-musgo: oklch(0.55 0.07 120);
   --color-paper: var(--paper);
   --color-ink: var(--ink);
   --color-rule: var(--rule);

@@ -4,15 +4,15 @@ import { CalendarPlus, Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { deleteTaskAction, setTaskStatusAction } from "@/app/(app)/task-actions";
-import { THEME_CLASSES } from "@/components/calendar/block-style";
+import { AreaDot } from "@/components/areas/area-ui";
+import type { AreaView } from "@/components/calendar/types";
 import type { TaskView } from "@/components/day/types";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Project } from "@/lib/db/schemas";
-import { ENERGY_LABEL, formatMinutes, PRIORITY_LABEL, THEME_LABEL } from "@/lib/labels";
+import { ENERGY_LABEL, formatMinutes, PRIORITY_LABEL } from "@/lib/labels";
 import { isIncomplete, remainingMinutes } from "@/lib/scheduler/fit";
 import { diffDays } from "@/lib/scheduler/time";
-import { THEMES } from "@/lib/scheduler/types";
 import { cn } from "@/lib/utils";
 import { AllocateDialog } from "./allocate-dialog";
 import { TaskFormDialog } from "./task-form-dialog";
@@ -20,7 +20,7 @@ import { TaskFormDialog } from "./task-form-dialog";
 type Tab = "fila" | "agendadas" | "concluidas";
 type Sort = "prazo" | "prioridade" | "recentes";
 
-export function TaskList({ tasks, projects, today }: { tasks: TaskView[]; projects: Project[]; today: string }) {
+export function TaskList({ tasks, projects, areas, today }: { tasks: TaskView[]; projects: Project[]; areas: AreaView[]; today: string }) {
   const [tab, setTab] = useState<Tab>("fila");
   const [theme, setTheme] = useState("todos");
   const [project, setProject] = useState("todos");
@@ -43,7 +43,7 @@ export function TaskList({ tasks, projects, today }: { tasks: TaskView[]; projec
     const status = { fila: "na_fila", agendadas: "agendada", concluidas: "concluida" }[tab];
     return tasks
       .filter((t) => t.status === status)
-      .filter((t) => theme === "todos" || (theme === "sem" ? t.theme === null : t.theme === theme))
+      .filter((t) => theme === "todos" || (theme === "sem" ? t.areaId === null : t.areaId === theme))
       .filter((t) => project === "todos" || t.projectId === project)
       .sort((a, b) => {
         if (sort === "recentes") return b.queuedAt.localeCompare(a.queuedAt);
@@ -82,11 +82,11 @@ export function TaskList({ tasks, projects, today }: { tasks: TaskView[]; projec
 
       <div className="flex flex-wrap gap-2">
         <Select value={theme} onValueChange={setTheme}>
-          <SelectTrigger size="sm" aria-label="Filtrar por tema"><SelectValue /></SelectTrigger>
+          <SelectTrigger size="sm" aria-label="Filtrar por área"><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="todos">Todos os temas</SelectItem>
-            <SelectItem value="sem">Sem tema</SelectItem>
-            {THEMES.map((t) => <SelectItem key={t} value={t}>{THEME_LABEL[t]}</SelectItem>)}
+            <SelectItem value="todos">Todas as áreas</SelectItem>
+            <SelectItem value="sem">Sem área</SelectItem>
+            {areas.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
           </SelectContent>
         </Select>
         <Select value={project} onValueChange={setProject}>
@@ -118,12 +118,12 @@ export function TaskList({ tasks, projects, today }: { tasks: TaskView[]; projec
             return (
               <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
                 <span className="flex min-w-0 flex-1 items-center gap-2">
-                  {t.theme && <span className={cn("size-2.5 shrink-0 rounded-full", THEME_CLASSES[t.theme].dot)} aria-hidden />}
+                  <AreaDot area={t.area} />
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{t.title}</span>
                     <span className="block truncate text-xs text-muted-foreground">
                       {[
-                        t.theme ? THEME_LABEL[t.theme] : null,
+                        t.area?.name ?? null,
                         t.projectName,
                         PRIORITY_LABEL[t.priority],
                         t.energyLevel ? `energia ${ENERGY_LABEL[t.energyLevel].toLowerCase()}` : null,
@@ -180,6 +180,7 @@ export function TaskList({ tasks, projects, today }: { tasks: TaskView[]; projec
         onOpenChange={(o) => !o && setEditing(null)}
         task={editing === "new" ? null : editing}
         projects={projects}
+        areas={areas}
       />
       <AllocateDialog task={allocating} today={today} onClose={() => setAllocating(null)} />
     </div>

@@ -1,26 +1,34 @@
 "use client";
 
-import { BarChart3, CalendarDays, ClipboardList, LayoutList, Sparkles, Sun } from "lucide-react";
+import { CalendarDays, ClipboardList, Inbox, LayoutList, Sparkles, Sun } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const LINKS = [
-  { href: "/hoje", label: "Hoje", short: "Hoje", icon: Sun },
-  { href: "/calendario", label: "Calendário", short: "Agenda", icon: CalendarDays },
-  { href: "/fila", label: "Fila", short: "Fila", icon: ClipboardList },
-  { href: "/rotinas", label: "Rotinas", short: "Rotinas", icon: LayoutList },
-  { href: "/planejamento", label: "Planejamento", short: "Planejar", icon: Sparkles },
-  { href: "/comprometimento", label: "Comprometimento", short: "Registro", icon: BarChart3 },
-] as const;
+  { href: "/hoje", label: "Hoje", short: "Hoje", icon: Sun, also: [] as string[] },
+  { href: "/calendario", label: "Calendário", short: "Agenda", icon: CalendarDays, also: [] },
+  { href: "/entrada", label: "Entrada", short: "Entrada", icon: Inbox, also: [] },
+  { href: "/tarefas", label: "Tarefas e projetos", short: "Tarefas", icon: ClipboardList, also: ["/projetos"] },
+  { href: "/rotinas", label: "Rotinas", short: "Rotinas", icon: LayoutList, also: [] },
+  { href: "/planejamento", label: "Planejamento", short: "Planejar", icon: Sparkles, also: ["/comprometimento"] },
+];
 
 function useActive() {
   const pathname = usePathname();
-  return (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  return (href: string) => {
+    const link = LINKS.find((l) => l.href === href);
+    return [href, ...(link?.also ?? [])].some((h) => pathname === h || pathname.startsWith(`${h}/`));
+  };
+}
+
+function Count({ n }: { n: number }) {
+  if (!n) return null;
+  return <span className="ml-0.5 rounded-full bg-secondary px-1.5 text-[10px] leading-4 text-foreground tabular-nums">{n}</span>;
 }
 
 /** Navegação do topo (computador). */
-export function AppNav() {
+export function AppNav({ inboxCount = 0 }: { inboxCount?: number }) {
   const isActive = useActive();
   return (
     <nav aria-label="Principal" className="hidden gap-1 md:flex">
@@ -36,6 +44,7 @@ export function AppNav() {
         >
           <Icon className="size-4" aria-hidden />
           {label}
+          {href === "/entrada" && <Count n={inboxCount} />}
         </Link>
       ))}
     </nav>
@@ -43,7 +52,7 @@ export function AppNav() {
 }
 
 /** Barra inferior (celular). */
-export function BottomNav() {
+export function BottomNav({ inboxCount = 0 }: { inboxCount?: number }) {
   const isActive = useActive();
   return (
     <nav
@@ -60,7 +69,12 @@ export function BottomNav() {
             isActive(href) ? "font-semibold text-foreground" : "text-muted-foreground",
           )}
         >
-          <Icon className={cn("size-5", isActive(href) && "text-primary")} aria-hidden />
+          <span className="relative">
+            <Icon className={cn("size-5", isActive(href) && "text-primary")} aria-hidden />
+            {href === "/entrada" && inboxCount > 0 && (
+              <span className="absolute -top-1 -right-2 rounded-full bg-ink px-1 text-[9px] leading-3.5 text-paper tabular-nums">{inboxCount}</span>
+            )}
+          </span>
           {short}
         </Link>
       ))}

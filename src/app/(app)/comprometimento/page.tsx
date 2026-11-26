@@ -1,15 +1,16 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { THEME_CLASSES } from "@/components/calendar/block-style";
+import { AREA_CLASSES } from "@/components/calendar/block-style";
 import { Button } from "@/components/ui/button";
 import { getAppContext } from "@/lib/app-context";
 import { loadItems, loadOccurrences } from "@/lib/db/day";
 import { loadRecurring, loadRoutine } from "@/lib/db/routine";
-import { formatShortDate, ITEM_STATUS_LABEL, THEME_LABEL, WEEKDAY_SHORT } from "@/lib/labels";
+import { listTasks } from "@/lib/db/tasks";
+import { formatShortDate, ITEM_STATUS_LABEL, WEEKDAY_SHORT } from "@/lib/labels";
 import { effectiveWeekdays } from "@/lib/scheduler/routine";
 import { addDays, isoWeekday, isValidIsoDate, nowInTimezone, weekDates } from "@/lib/scheduler/time";
-import { THEMES, type ItemStatus } from "@/lib/scheduler/types";
+import type { ItemStatus } from "@/lib/scheduler/types";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Comprometimento" };
@@ -36,11 +37,12 @@ export default async function ComprometimentoPage({ searchParams }: { searchPara
   const sp = await searchParams;
   const today = nowInTimezone(ctx.timezone).date;
   const week = weekDates(sp.semana && isValidIsoDate(sp.semana) ? sp.semana : today);
-  const [routine, items, activities, occurrences] = await Promise.all([
+  const [routine, items, activities, occurrences, tasks] = await Promise.all([
     loadRoutine(ctx.db),
     loadItems(ctx.db, week[0]!, week[6]!, ctx.timezone),
     loadRecurring(ctx.db),
     loadOccurrences(ctx.db, addDays(week[0]!, -21), week[6]!),
+    listTasks(ctx.db),
   ]);
 
   const blocks = new Map(routine.blocks.map((b) => [b.id, b]));
@@ -57,10 +59,18 @@ export default async function ComprometimentoPage({ searchParams }: { searchPara
     { label: "Não fiz", value: count("nao_iniciado") },
     { label: "Sem registro (até hoje)", value: past.filter((i) => i.status === "planejado").length },
   ];
-  const byTheme = THEMES.map((t) => {
-    const list = tracked.filter((i) => (i.theme ?? (i.blockId ? blocks.get(i.blockId)?.theme : null)) === t && i.status !== "cancelado");
-    return { theme: t, total: list.length, feito: list.filter((i) => i.status === "concluido").length, parcial: list.filter((i) => i.status === "parcial").length };
-  }).filter((r) => r.total > 0);
+  // Área de cada item: pela tarefa, pela recorrência ou pelo bloco.
+  const taskArea = new Map(tasks.map((t) => [t.id, t.areaId]));
+  const occArea = new Map(occurrences.map((o) => [o.id, activities.find((a) => a.id === o.activityId)?.areaId ?? null]));
+  const areaOfItem = (i: (typeof tracked)[number]) =>
+    (i.taskId ? taskArea.get(i.taskId) : null) ?? (i.occurrenceId ? occArea.get(i.occurrenceId) : null) ?? (i.blockId ? blocks.get(i.blockId)?.areaId : null) ?? null;
+  const byTheme = (routine.areas ?? [])
+    .filter((a) => !a.hiddenInStats)
+    .map((a) => {
+      const list = tracked.filter((i) => areaOfItem(i) === a.id && i.status !== "cancelado");
+      return { area: a, total: list.length, feito: list.filter((i) => i.status === "concluido").length, parcial: list.filter((i) => i.status === "parcial").length };
+    })
+    .filter((r) => r.total > 0);
 
   // Hábitos agrupados pelo nome (o mesmo hábito pode existir em perfis diferentes).
   const habits = routine.blocks.filter((b) => b.isHabit && b.active);
@@ -118,9 +128,9 @@ export default async function ComprometimentoPage({ searchParams }: { searchPara
         {byTheme.length > 0 && (
           <ul className="divide-y rounded-lg border bg-card text-sm">
             {byTheme.map((r) => (
-              <li key={r.theme} className="flex items-center gap-3 px-3 py-1.5">
-                <span className={cn("size-2.5 rounded-full", THEME_CLASSES[r.theme].dot)} aria-hidden />
-                <span className="flex-1">{THEME_LABEL[r.theme]}</span>
+              <li key={r.area.id} className="flex items-center gap-3 px-3 py-1.5">
+                <span className={cn("size-2.5 rounded-full", AREA_CLASSES[r.area.color].dot)} aria-hidden />
+                <span className="flex-1">{r.area.name}</span>
                 <span className="tabular-nums text-muted-foreground">
                   {r.feito} feito{r.feito === 1 ? "" : "s"}
                   {r.parcial ? ` · ${r.parcial} parcial` : ""} de {r.total}

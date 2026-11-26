@@ -15,6 +15,7 @@ const act = (over: Partial<RecurringActivity>): RecurringActivity => ({
   energyLevel: 2,
   notes: null,
   active: true,
+  areaId: null,
   ...over,
 });
 const week = weekDates("2026-11-30"); // seg 30/11 … dom 06/12

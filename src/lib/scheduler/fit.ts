@@ -10,15 +10,15 @@ export function energyAvailable(curve: readonly EnergyBand[], start: number, end
 export type FitIssue = "incompleta" | "tema" | "energia" | "tempo";
 
 export const FIT_ISSUE_LABEL: Record<FitIssue, string> = {
-  incompleta: "faltam tema, energia ou duração",
-  tema: "tema diferente do bloco",
+  incompleta: "faltam área, energia ou duração",
+  tema: "área diferente da do bloco",
   energia: "pede mais energia do que esse horário costuma ter",
   tempo: "não cabe no tempo livre do bloco",
 };
 
 /** Tarefa sem tema, energia ou duração ainda está "a completar". */
-export function isIncomplete(task: Pick<Task, "theme" | "energyLevel" | "estimatedMin">): boolean {
-  return task.theme === null || task.energyLevel === null || task.estimatedMin === null;
+export function isIncomplete(task: Pick<Task, "areaId" | "energyLevel" | "estimatedMin">): boolean {
+  return task.areaId === null || task.energyLevel === null || task.estimatedMin === null;
 }
 
 export function remainingMinutes(task: Pick<Task, "estimatedMin" | "doneMin">): number {
@@ -35,13 +35,13 @@ export interface FitResult {
 /** Compatibilidade estrita (tema, energia pela curva e tempo livre). */
 export function checkTaskFit(
   task: Task,
-  block: Pick<RoutineBlock, "start" | "end" | "theme">,
+  block: Pick<RoutineBlock, "start" | "end" | "areaId">,
   curve: readonly EnergyBand[],
   occupied: readonly Span[],
 ): FitResult {
   const issues: FitIssue[] = [];
   if (isIncomplete(task)) issues.push("incompleta");
-  if (task.theme !== null && task.theme !== block.theme) issues.push("tema");
+  if (task.areaId !== null && task.areaId !== block.areaId) issues.push("tema");
   if (task.energyLevel !== null && task.energyLevel > energyAvailable(curve, block.start, block.end)) issues.push("energia");
 
   const needed = task.estimatedMin === null ? 30 : remainingMinutes(task) || task.estimatedMin;
@@ -67,7 +67,7 @@ export function compareTasks(a: Task, b: Task): number {
 /** Tarefas da fila que cabem no bloco, já ordenadas. */
 export function suggestTasks(
   tasks: readonly Task[],
-  block: Pick<RoutineBlock, "start" | "end" | "theme">,
+  block: Pick<RoutineBlock, "start" | "end" | "areaId">,
   curve: readonly EnergyBand[],
   occupied: readonly Span[],
   limit = 5,

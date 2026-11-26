@@ -20,6 +20,7 @@ const block = (over: Partial<RoutineBlock> & Pick<RoutineBlock, "id" | "start" |
   active: true,
   notes: null,
   isHabit: false,
+  areaId: null,
   ...over,
 });
 

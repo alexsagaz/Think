@@ -2,7 +2,8 @@
 
 import { AlertCircle, ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { KIND_ICON, THEME_CLASSES } from "@/components/calendar/block-style";
+import { AreaDot } from "@/components/areas/area-ui";
+import { KIND_ICON } from "@/components/calendar/block-style";
 import { formatShortDate, ITEM_STATUS_LABEL, KIND_LABEL } from "@/lib/labels";
 import { formatHHMM } from "@/lib/scheduler/time";
 import { cn } from "@/lib/utils";
@@ -104,7 +105,7 @@ export function DayTimeline({
                   <button type="button" className="flex w-full min-w-0 items-start gap-2 text-left" onClick={() => setOpenKey(b.id)}>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
-                        {b.theme && <span className={cn("size-2 shrink-0 rounded-full", THEME_CLASSES[b.theme].dot)} aria-hidden />}
+                        <AreaDot area={b.area} />
                         <span className="truncate font-medium">{b.title}</span>
                       </span>
                       {p.specStatus === "vago" ? (

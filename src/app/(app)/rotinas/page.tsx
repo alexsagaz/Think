@@ -3,7 +3,8 @@ import { RoutineEditor } from "@/components/routines/routine-editor";
 import { WeekdayAssignment } from "@/components/routines/weekday-assignment";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getAppContext } from "@/lib/app-context";
-import { toBlockView, toProfileView } from "@/lib/calendar/views";
+import { AreasManager } from "@/components/areas/areas-manager";
+import { toAreaView, toBlockView, toProfileView } from "@/lib/calendar/views";
 import { loadPreferences, loadRecurring, loadRoutine } from "@/lib/db/routine";
 import { ENERGY_LABEL, formatWeekdayList, KIND_LABEL, WEEKDAY_SHORT } from "@/lib/labels";
 import { findRoutineConflicts, weekdayAssignmentIssues } from "@/lib/scheduler/routine";
@@ -62,7 +63,16 @@ export default async function RotinasPage() {
         <RoutineEditor
           profiles={routine.profiles.map(toProfileView)}
           blocks={routine.blocks.map((b) => toBlockView(b, routine))}
+          areas={(routine.areas ?? []).filter((a) => !a.archived).map(toAreaView)}
         />
+      </section>
+
+      <section aria-labelledby="areas" className="grid grid-cols-[minmax(0,1fr)] gap-3">
+        <div>
+          <h2 id="areas" className="text-xl">Áreas da vida</h2>
+          <p className="text-sm text-muted-foreground">Etiquetas para organizar blocos, tarefas, projetos e ideias.</p>
+        </div>
+        <AreasManager areas={routine.areas ?? []} />
       </section>
 
       <section aria-labelledby="recorrencias" className="grid gap-3">

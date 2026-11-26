@@ -7,14 +7,15 @@ const curve: EnergyBand[] = [
   { start: 540, end: 720, level: 4 },
   { start: 1260, end: 1440, level: 1 },
 ];
-const tematico = { start: 570, end: 660, theme: "artesanato" as const };
-const noite = { start: 1290, end: 1320, theme: "artesanato" as const };
+const tematico = { start: 570, end: 660, areaId: "art" };
+const noite = { start: 1290, end: 1320, areaId: "art" };
 
 const task = (over: Partial<Task> = {}): Task => ({
   id: over.id ?? "t1",
   title: "Bordar a peça",
   notes: null,
-  theme: "artesanato",
+  theme: null,
+  areaId: "art",
   projectId: null,
   priority: 3,
   energyLevel: 3,
@@ -41,7 +42,7 @@ describe("compatibilidade de tarefa com bloco", () => {
 
   it("invariante 4: energia alta nunca cabe à noite; tema é estrito", () => {
     expect(checkTaskFit(task({ energyLevel: 4 }), noite, curve, []).issues).toContain("energia");
-    expect(checkTaskFit(task({ theme: "estudos" }), tematico, curve, []).issues).toContain("tema");
+    expect(checkTaskFit(task({ areaId: "est" }), tematico, curve, []).issues).toContain("tema");
   });
 
   it("tarefa a completar e falta de tempo aparecem como motivo", () => {
@@ -61,7 +62,7 @@ describe("compatibilidade de tarefa com bloco", () => {
       task({ id: "a", priority: 2 }),
       task({ id: "b", deadlineAt: "2026-11-28T12:00:00Z", priority: 4 }),
       task({ id: "c", priority: 2, timesPostponed: 2 }),
-      task({ id: "d", theme: "edicao" }),
+      task({ id: "d", areaId: "edi" }),
       task({ id: "e", status: "agendada" }),
     ];
     expect(suggestTasks(tasks, tematico, curve, []).map((t) => t.id)).toEqual(["b", "c", "a"]);

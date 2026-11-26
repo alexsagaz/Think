@@ -4,7 +4,7 @@ import { z } from "zod";
 import { runAction } from "@/lib/actions/run";
 import { loadItems, loadOccurrences } from "@/lib/db/day";
 import { createProposal, decideProposal, type ProposalPayload } from "@/lib/db/planning";
-import { loadPreferences, loadRecurring, loadRoutine } from "@/lib/db/routine";
+import { casaAreaId, loadPreferences, loadRecurring, loadRoutine } from "@/lib/db/routine";
 import { energyAvailable } from "@/lib/scheduler/fit";
 import { generateWeekOccurrences } from "@/lib/scheduler/occurrences";
 import { proposeOccurrencePlacements, type CasaDay, type OccurrenceToPlace } from "@/lib/scheduler/place-occurrences";
@@ -28,6 +28,7 @@ export async function proposeWeekAction(input: { date: string }): Promise<Action
       loadItems(db, week[0]!, week[6]!, timezone),
     ]);
     const curve = prefs?.energyCurve ?? [];
+    const casaId = casaAreaId(routine.areas ?? []);
     const byId = new Map(activities.map((a) => [a.id, a]));
     const placedOcc = new Set(items.filter((i) => i.occurrenceId && i.status === "planejado").map((i) => i.occurrenceId));
 
@@ -62,7 +63,7 @@ export async function proposeWeekAction(input: { date: string }): Promise<Action
       .map((date) => ({
         date,
         blocks: projectDay(routine, date)
-          .items.filter((i) => i.block.theme === "casa")
+          .items.filter((i) => casaId !== null && i.block.areaId === casaId)
           .map(({ block }) => ({
             blockId: block.id,
             start: block.start,

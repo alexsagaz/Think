@@ -6,9 +6,10 @@ import { toast } from "sonner";
 import { toggleBlockActiveAction } from "@/app/(app)/actions";
 import type { ConflictView } from "@/app/(app)/action-types";
 import { BlockDialog } from "@/components/calendar/block-dialog";
-import { KIND_ICON, THEME_CLASSES } from "@/components/calendar/block-style";
+import { AreaDot } from "@/components/areas/area-ui";
+import { KIND_ICON } from "@/components/calendar/block-style";
 import { ConflictList } from "@/components/calendar/conflict-list";
-import type { BlockView, NewBlockDraft, ProfileView } from "@/components/calendar/types";
+import type { AreaView, BlockView, NewBlockDraft, ProfileView } from "@/components/calendar/types";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -24,7 +25,7 @@ import { ENERGY_LABEL, formatWeekdayList, KIND_LABEL, THEME_LABEL } from "@/lib/
 import { formatHHMM } from "@/lib/scheduler/time";
 import { cn } from "@/lib/utils";
 
-export function RoutineEditor({ profiles, blocks }: { profiles: ProfileView[]; blocks: BlockView[] }) {
+export function RoutineEditor({ profiles, blocks, areas }: { profiles: ProfileView[]; blocks: BlockView[]; areas: AreaView[] }) {
   const [dialog, setDialog] = useState<{ block: BlockView | null; draft: NewBlockDraft | null } | null>(null);
   const [activation, setActivation] = useState<{ block: BlockView; conflicts: ConflictView[] } | null>(null);
   const [pending, startTransition] = useTransition();
@@ -100,8 +101,8 @@ export function RoutineEditor({ profiles, blocks }: { profiles: ProfileView[]; b
                             </span>
                             <button type="button" className="min-w-0 text-left" onClick={() => setDialog({ block, draft: null })} aria-label={`Editar ${block.title}`}>
                               <span className="flex items-center gap-1.5">
-                                {block.theme ? (
-                                  <span className={cn("size-2 shrink-0 rounded-full", THEME_CLASSES[block.theme].dot)} aria-hidden />
+                                {block.area ? (
+                                  <AreaDot area={block.area} />
                                 ) : (
                                   <Icon className="size-3.5 shrink-0 opacity-50" aria-hidden />
                                 )}
@@ -110,7 +111,7 @@ export function RoutineEditor({ profiles, blocks }: { profiles: ProfileView[]; b
                               <span className="block truncate text-xs text-muted-foreground">
                                 {[
                                   KIND_LABEL[block.kind],
-                                  block.theme ? THEME_LABEL[block.theme] : null,
+                                  block.area?.name ?? null,
                                   block.energyLevel ? `energia ${ENERGY_LABEL[block.energyLevel].toLowerCase()}` : null,
                                   block.weekdays ? `só ${formatWeekdayList(block.weekdays)}` : null,
                                   block.isHabit ? "hábito" : null,
@@ -149,6 +150,7 @@ export function RoutineEditor({ profiles, blocks }: { profiles: ProfileView[]; b
         open={dialog !== null}
         onOpenChange={(o) => !o && setDialog(null)}
         profiles={profiles}
+        areas={areas}
         block={dialog?.block ?? null}
         draft={dialog?.draft ?? null}
       />

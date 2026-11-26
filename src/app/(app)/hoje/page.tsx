@@ -7,6 +7,8 @@ import { getAppContext } from "@/lib/app-context";
 import { loadPendingPast, returnOverdueTasks } from "@/lib/db/day";
 import { loadPreferences, loadRoutine } from "@/lib/db/routine";
 import { listTasks } from "@/lib/db/tasks";
+import { listReminders } from "@/lib/db/capture";
+import { ReminderRow } from "@/components/lists/reminder-list";
 import { suggestTasks } from "@/lib/scheduler/fit";
 import { loadDayPlans } from "@/lib/day/load";
 import { toItemView } from "@/lib/day/views";
@@ -29,11 +31,12 @@ export default async function HojePage() {
   const routine = await loadRoutine(ctx.db);
   const day = projectDay(routine, now.date, ctx.timezone);
   const { current, next } = currentAndNext(day, now.minutes);
-  const [[plan], pending, queue, prefs] = await Promise.all([
+  const [[plan], pending, queue, prefs, reminders] = await Promise.all([
     loadDayPlans(ctx.db, routine, [now.date], ctx.timezone, true),
     loadPendingPast(ctx.db, now.date, addDays(now.date, -14), ctx.timezone),
     listTasks(ctx.db, ["na_fila"]),
     loadPreferences(ctx.db),
+    listReminders(ctx.db, { to: now.date, from: addDays(now.date, -30), onlyOpen: true }),
   ]);
   // Sugestões da fila para o próximo bloco produtivo ainda vago.
   const nextOpen = plan?.blocks.find((b) => b.block.acceptsTasks && b.block.start >= now.minutes && b.specStatus === "vago");
@@ -82,6 +85,17 @@ export default async function HojePage() {
           </CardContent>
         </Card>
       </div>
+
+      {reminders.length > 0 && (
+        <section aria-labelledby="lembretes" className="grid grid-cols-[minmax(0,1fr)] gap-1">
+          <h2 id="lembretes" className="text-lg">Lembretes</h2>
+          <ul className="grid grid-cols-[minmax(0,1fr)] rounded-lg border bg-card px-3 sm:px-4">
+            {reminders.map((r) => (
+              <ReminderRow key={r.id} r={r} today={now.date} />
+            ))}
+          </ul>
+        </section>
+      )}
 
       {nextOpen && nextSuggestions.length > 0 && (
         <section className="rounded-lg border bg-card p-3 text-sm" aria-labelledby="sugestoes">

@@ -31,7 +31,8 @@ import {
 } from "@/lib/scheduler/types";
 import { cn } from "@/lib/utils";
 import { ConflictList } from "./conflict-list";
-import type { BlockView, NewBlockDraft, ProfileView } from "./types";
+import type { AreaView, BlockView, NewBlockDraft, ProfileView } from "./types";
+import { AreaSelect } from "@/components/areas/area-ui";
 
 interface FormState {
   id?: string;
@@ -42,7 +43,7 @@ interface FormState {
   start: string;
   end: string;
   kind: BlockKind;
-  theme: Theme | "none";
+  areaId: string | null;
   energy: `${EnergyLevel}` | "none";
   acceptsTasks: boolean;
   active: boolean;
@@ -61,7 +62,7 @@ function initialState(block: BlockView | null, draft: NewBlockDraft | null): For
       start: formatHHMM(block.start),
       end: formatHHMM(block.end),
       kind: block.kind,
-      theme: block.theme ?? "none",
+      areaId: block.areaId,
       energy: block.energyLevel ? (String(block.energyLevel) as `${EnergyLevel}`) : "none",
       acceptsTasks: block.acceptsTasks,
       active: block.active,
@@ -77,7 +78,7 @@ function initialState(block: BlockView | null, draft: NewBlockDraft | null): For
     start: formatHHMM(draft?.start ?? 600),
     end: formatHHMM(draft?.end ?? 660),
     kind: "remanejavel_dia",
-    theme: "none",
+    areaId: null,
     energy: "none",
     acceptsTasks: false,
     active: true,
@@ -90,12 +91,13 @@ export interface BlockDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   profiles: ProfileView[];
+  areas: AreaView[];
   /** Bloco existente (edição) ou `null` (criação). */
   block: BlockView | null;
   draft?: NewBlockDraft | null;
 }
 
-export function BlockDialog({ open, onOpenChange, profiles, block, draft = null }: BlockDialogProps) {
+export function BlockDialog({ open, onOpenChange, profiles, areas, block, draft = null }: BlockDialogProps) {
   const [form, setForm] = useState<FormState>(() => initialState(block, draft));
   const [conflicts, setConflicts] = useState<ConflictView[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -132,7 +134,7 @@ export function BlockDialog({ open, onOpenChange, profiles, block, draft = null 
           start: form.start,
           end: form.end,
           kind: form.kind,
-          theme: form.theme === "none" ? null : form.theme,
+          areaId: form.areaId,
           energyLevel: form.energy === "none" ? null : (Number(form.energy) as EnergyLevel),
           acceptsTasks: form.acceptsTasks,
           active: form.active,
@@ -302,20 +304,8 @@ export function BlockDialog({ open, onOpenChange, profiles, block, draft = null 
               <p className="text-xs text-muted-foreground">{KIND_DESCRIPTION[form.kind]}</p>
             </div>
             <div className="grid gap-1.5">
-              <Label>Tema</Label>
-              <Select value={form.theme} onValueChange={(v) => update("theme", v as FormState["theme"])}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Sem tema</SelectItem>
-                  {THEMES.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {THEME_LABEL[t]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label>Área</Label>
+              <AreaSelect areas={areas} value={form.areaId} onChange={(v) => update("areaId", v)} />
             </div>
           </div>
 

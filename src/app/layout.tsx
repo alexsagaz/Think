@@ -22,7 +22,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="pt-BR" className={`${serif.variable} ${sans.variable}`}>
       <body className="min-h-dvh font-sans">
         {children}
-        <Toaster position="bottom-center" richColors closeButton />
+        <Toaster position="top-center" closeButton />
       </body>
     </html>
   );

@@ -1,5 +1,12 @@
 import type { DayPlanView } from "@/components/day/types";
-import type { BlockKind, EnergyLevel, Theme, Weekday } from "@/lib/scheduler/types";
+import type { AreaColor, BlockKind, EnergyLevel, Theme, Weekday } from "@/lib/scheduler/types";
+
+export interface AreaView {
+  id: string;
+  name: string;
+  color: AreaColor;
+  icon: string | null;
+}
 
 /** Bloco serializável enviado do servidor para os componentes de cliente. */
 export interface BlockView {
@@ -13,6 +20,8 @@ export interface BlockView {
   end: number;
   kind: BlockKind;
   theme: Theme | null;
+  areaId: string | null;
+  area: AreaView | null;
   energyLevel: EnergyLevel | null;
   acceptsTasks: boolean;
   active: boolean;

@@ -8,7 +8,7 @@ const valid = {
   start: "17:10",
   end: "19:10",
   kind: "remanejavel_dia" as const,
-  theme: "estudos" as const,
+  areaId: null,
   energyLevel: 4 as const,
   acceptsTasks: true,
   active: true,

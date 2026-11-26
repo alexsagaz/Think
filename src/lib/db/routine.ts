@@ -4,10 +4,11 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import type { RecurringActivity, Routine, UserPreferences, Weekday } from "@/lib/scheduler/types";
+import type { Area, RecurringActivity, Routine, UserPreferences, Weekday } from "@/lib/scheduler/types";
 import { toSeedPayload } from "@/lib/seed/rotina-base";
 import { DbError, toDbError } from "./errors";
 import {
+  areaRowSchema,
   blockRowSchema,
   preferencesRowSchema,
   profileRowSchema,
@@ -16,7 +17,7 @@ import {
 } from "./schemas";
 
 const BLOCK_COLUMNS =
-  "id, profile_id, title, weekdays, start_time, end_time, kind, theme, energy_level, accepts_tasks, active, notes, is_habit";
+  "id, profile_id, title, weekdays, start_time, end_time, kind, theme, energy_level, accepts_tasks, active, notes, is_habit, area_id";
 
 function parseRows<T>(schema: z.ZodType<T>, rows: unknown, action: string): T[] {
   const parsed = z.array(schema).safeParse(rows ?? []);
@@ -25,23 +26,40 @@ function parseRows<T>(schema: z.ZodType<T>, rows: unknown, action: string): T[] 
 }
 
 export async function loadRoutine(db: SupabaseClient): Promise<Routine> {
-  const [profiles, blocks] = await Promise.all([
+  const [profiles, blocks, areas] = await Promise.all([
     db.from("routine_profiles").select("id, key, name, weekdays").order("created_at"),
     db.from("routine_blocks").select(BLOCK_COLUMNS).order("start_time"),
+    loadAreas(db),
   ]);
   if (profiles.error) throw toDbError("Carregar perfis", profiles.error);
   if (blocks.error) throw toDbError("Carregar blocos", blocks.error);
   return {
     profiles: parseRows(profileRowSchema, profiles.data, "Carregar perfis"),
     blocks: parseRows(blockRowSchema, blocks.data, "Carregar blocos"),
+    areas,
   };
+}
+
+export async function loadAreas(db: SupabaseClient): Promise<Area[]> {
+  const { data, error } = await db
+    .from("areas")
+    .select("id, name, color, icon, position, archived, hidden_in_stats, legacy_theme")
+    .order("position")
+    .order("name");
+  if (error) throw toDbError("Carregar áreas", error);
+  return parseRows(areaRowSchema, data, "Carregar áreas");
+}
+
+/** Área "Casa" (veio do tema casa) ou, na falta, a que se chama Casa. */
+export function casaAreaId(areas: readonly Area[]): string | null {
+  return (areas.find((a) => a.legacyTheme === "casa") ?? areas.find((a) => a.name.toLowerCase() === "casa"))?.id ?? null;
 }
 
 export async function loadRecurring(db: SupabaseClient): Promise<RecurringActivity[]> {
   const { data, error } = await db
     .from("recurring_activities")
     .select(
-      "id, title, theme, kind, weekdays, times_per_week, target_interval_days, duration_min, energy_level, notes, active",
+      "id, title, theme, kind, weekdays, times_per_week, target_interval_days, duration_min, energy_level, notes, active, area_id",
     )
     .order("created_at");
   if (error) throw toDbError("Carregar recorrências", error);
@@ -78,7 +96,7 @@ function blockToRow(input: ValidBlockInput) {
     start_time: input.start,
     end_time: input.end,
     kind: input.kind,
-    theme: input.theme,
+    area_id: input.areaId,
     energy_level: input.energyLevel,
     accepts_tasks: input.acceptsTasks,
     active: input.active,
