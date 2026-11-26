@@ -14,7 +14,7 @@ const LINKS = [
 export function AppNav() {
   const pathname = usePathname();
   return (
-    <nav aria-label="Principal" className="flex gap-1">
+    <nav aria-label="Principal" className="flex max-w-full gap-1 overflow-x-auto">
       {LINKS.map(({ href, label, icon: Icon }) => {
         const active = pathname === href || pathname.startsWith(`${href}/`);
         return (

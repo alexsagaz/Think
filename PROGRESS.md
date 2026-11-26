@@ -13,9 +13,15 @@
 - **Login** por e-mail e senha, com confirmação de e-mail.
 - **Testes:** 46 unitários (`npm test`) e 18 de banco (`npm run test:db`), incluindo RLS.
 
+**No ar (26/11/2026):** <https://rotina-lemon-two.vercel.app> (Vercel + Supabase).
+- O teste completo no endereço público passou: cadastro, rotina-base, alerta de sobreposição, arrastar "só às segundas" com persistência, edição, ativar/desativar e sair.
+- Nenhuma página fica mais larga que a tela em celulares de 320 e 390 px.
+- As contas de teste foram apagadas depois do teste.
+
 **Pendências reais**
-- **Teste manual no navegador com um projeto Supabase real.** Durante a Fase 1 não havia projeto disponível. A interface foi verificada com dados da rotina-base, e os fluxos de banco foram verificados num Postgres local.
+- **Conta da usuária:** ela cria a própria conta no app; em seguida, desativo novos cadastros.
 - **Provedor de e-mail:** decisão adiada para a Fase 4.
+- **Região do banco:** avaliar migrar para São Paulo (`sa-east-1`) se o app parecer lento.
 - **Lacunas para a Fase 2** (detalhes em `docs/decisoes-arquitetura.md`): janelas para tarefas domésticas (tema `casa`) e faixa de energia 5.
 
 ## Próximas fases

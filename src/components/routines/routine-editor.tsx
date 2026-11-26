@@ -55,7 +55,7 @@ export function RoutineEditor({ profiles, blocks }: { profiles: ProfileView[]; b
         {profiles.map((profile) => {
           const own = blocks.filter((b) => b.profileId === profile.id).sort((a, b) => a.start - b.start || a.end - b.end);
           return (
-            <TabsContent key={profile.id} value={profile.id} className="mt-3 grid gap-3">
+            <TabsContent key={profile.id} value={profile.id} className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-3">
               <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <span>
                   Dias: {profile.weekdays.length ? formatWeekdayList(profile.weekdays) : "nenhum (atribua acima)"} ·{" "}

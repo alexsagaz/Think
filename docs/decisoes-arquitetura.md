@@ -80,6 +80,20 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
     - "Aspirar e varrer o quarto" é **uma única entidade** com dois dias (seg e ter), para manter o histórico unificado.
 26. **Navegação só com as áreas prontas** (Hoje, Calendário e Rotinas). As outras entram quando forem funcionais, para não ter tela vazia nem botão sem ação.
 
+## Hospedagem (26/11/2026)
+
+27. **Banco no Supabase.**
+    - Uso o projeto que a própria usuária criou ("aplicativo pessoal de rotina adaptativa", região `us-west-2`). As migrations foram aplicadas pela API oficial de gerenciamento.
+    - Fica pendente avaliar uma migração para `sa-east-1` (São Paulo), caso a latência incomode no uso real.
+28. **App na Vercel.**
+    - Projeto "rotina", publicado em <https://rotina-lemon-two.vercel.app>.
+    - As funções rodam em `pdx1` (Portland), perto do banco em `us-west-2`, para diminuir o tempo de cada consulta.
+    - As variáveis `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` e `SITE_URL` ficam configuradas no projeto da Vercel, nunca no repositório.
+    - O deploy é feito pela CLI da Vercel a partir da sessão de desenvolvimento. Ainda não há deploy automático pelo GitHub: o repositório não tem branch base.
+29. **Cadastro sem e-mail de confirmação** (`mailer_autoconfirm`). A usuária é a única pessoa que usa o app, e assim o login não depende do envio de e-mails do Supabase. Depois que ela criar a conta, novos cadastros são desativados (`disable_signup`).
+30. **Chaves de acesso de gerenciamento** (Supabase Access Token e Vercel Token). Ficam salvas como segredos de rede do ambiente de desenvolvimento e são injetadas pelo proxy: o código e o repositório nunca veem o valor. A usuária pode revogá-las a qualquer momento nos painéis.
+31. **Layout no celular.** Grades com conteúdo truncado usam `grid-cols-[minmax(0,1fr)]`. Sem isso, textos longos esticavam a página além da largura da tela (encontrado no teste em celular de 320 e 390 px).
+
 ## Lacunas abertas (decidir no início da Fase 2)
 
 - **Tarefas domésticas sem bloco de tema `casa`.** A grade não tem bloco `casa`, e a compatibilidade de tema é rígida, então o motor não teria onde alocar essas tarefas. Proposta: tratar os intervalos livres (ex.: 11:00–11:30, 12:45–13:45 e 19:10–20:45) como "janelas livres" que aceitam `casa`, respeitando a curva de energia.

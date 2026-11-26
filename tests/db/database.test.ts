@@ -77,10 +77,10 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await db?.end();
+  await db?.end().catch(() => undefined);
   if (admin) {
-    await admin.query(`drop database if exists ${dbName} with (force)`);
-    await admin.end();
+    await admin.query(`drop database if exists ${dbName} with (force)`).catch(() => undefined);
+    await admin.end().catch(() => undefined);
   }
 });
 

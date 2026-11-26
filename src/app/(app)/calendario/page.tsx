@@ -45,7 +45,7 @@ export default async function CalendarioPage({
       : `${formatShortDate(week[0]!)} – ${formatShortDate(week[6]!)} ${week[6]!.slice(0, 4)}`;
 
   return (
-    <div className="grid gap-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">Calendário</h1>

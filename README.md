@@ -4,6 +4,20 @@ Aplicação web pessoal para ver e ajustar uma rotina semanal com perfis (dias �
 
 **Estado atual: Fase 1** (fundação, modelo de dados e grade interativa). O que já existe e o que falta está em [`PROGRESS.md`](PROGRESS.md), e as decisões técnicas estão em [`docs/decisoes-arquitetura.md`](docs/decisoes-arquitetura.md).
 
+## Como acessar (uso diário)
+
+Abra **<https://rotina-lemon-two.vercel.app>** no computador ou no celular e entre com o seu e-mail e senha. Para usar no celular como um app, adicione a página à tela inicial pelo menu do navegador.
+
+## Publicar uma nova versão (desenvolvimento)
+
+O app está na Vercel (projeto "rotina", funções em `pdx1`), e o banco está no Supabase (`us-west-2`). As variáveis de ambiente ficam configuradas na Vercel. Para publicar a partir de uma cópia local já vinculada ao projeto (`vercel link`):
+
+```bash
+npx vercel deploy --prod
+```
+
+Migrations novas devem ser aplicadas no banco de produção antes do deploy que depende delas (SQL Editor ou `supabase db push`).
+
 ## Stack
 
 Next.js 16 (App Router) · TypeScript (strict) · Tailwind CSS 4 · shadcn/ui · Supabase (PostgreSQL + Auth + RLS) · Vitest · Zod · dnd-kit.

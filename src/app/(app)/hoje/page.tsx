@@ -26,7 +26,7 @@ export default async function HojePage() {
   const { current, next } = currentAndNext(day, now.minutes);
 
   return (
-    <div className="mx-auto grid max-w-3xl gap-5">
+    <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5">
       <AutoRefresh />
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Hoje</h1>
@@ -61,8 +61,8 @@ export default async function HojePage() {
         </Card>
       </div>
 
-      <section aria-labelledby="grade-hoje" className="grid gap-2">
-        <div className="flex items-baseline justify-between">
+      <section aria-labelledby="grade-hoje" className="grid grid-cols-[minmax(0,1fr)] gap-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <h2 id="grade-hoje" className="font-medium">
             Grade de hoje
           </h2>
@@ -73,7 +73,7 @@ export default async function HojePage() {
         {day.items.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nenhum bloco para hoje.</p>
         ) : (
-          <ol className="grid gap-1.5">
+          <ol className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
             {day.items.map((item) => {
               const Icon = KIND_ICON[item.block.kind];
               const past = item.block.end <= now.minutes;
