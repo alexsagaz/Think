@@ -19,6 +19,7 @@ const block = (over: Partial<RoutineBlock> & Pick<RoutineBlock, "id" | "start" |
   acceptsTasks: false,
   active: true,
   notes: null,
+  isHabit: false,
   ...over,
 });
 

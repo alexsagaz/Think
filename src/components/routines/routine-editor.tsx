@@ -90,6 +90,7 @@ export function RoutineEditor({ profiles, blocks }: { profiles: ProfileView[]; b
                         {block.theme ? THEME_LABEL[block.theme] : "Sem tema"}
                         {block.energyLevel ? ` · energia ${ENERGY_LABEL[block.energyLevel].toLowerCase()}` : ""}
                         {block.weekdays ? ` · só ${formatWeekdayList(block.weekdays)}` : ""}
+                        {block.isHabit ? " · hábito" : ""}
                         {dormant ? " · (nenhum dia ativo neste perfil)" : ""}
                       </span>
                       <label className="flex items-center gap-1.5 text-xs">

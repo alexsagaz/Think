@@ -63,7 +63,7 @@ describe("projeção do modelo semanal nas datas", () => {
     const monday = projectDay(routine, "2026-11-23");
     expect(currentAndNext(monday, 600)).toMatchObject({
       current: { block: { title: "Bloco temático — Conteúdo" } },
-      next: { block: { title: "Preparar almoço + brincar com Asta" } },
+      next: { block: { title: "Casa" } },
     });
     // 06:35: só a referência visual "Cássio limpa o Asta" está em andamento
     expect(currentAndNext(monday, 395)).toMatchObject({ current: null, next: { block: { title: "Páginas matinais" } } });

@@ -118,3 +118,15 @@ export function endsAfterStart(start: string, end: string): boolean {
   if (!isValidHHMM(start) || !isValidHHMM(end)) return true;
   return parseHHMM(end) > parseHHMM(start);
 }
+
+/** Diferença em dias de calendário (b − a). */
+export function diffDays(a: string, b: string): number {
+  const [ya, ma, da] = parseIsoDate(a);
+  const [yb, mb, db] = parseIsoDate(b);
+  return Math.round((Date.UTC(yb, mb - 1, db) - Date.UTC(ya, ma - 1, da)) / 86_400_000);
+}
+
+/** Data local e minuto do dia de um instante ISO no fuso indicado. */
+export function localPartsOf(iso: string, timezone: string = DEFAULT_TIMEZONE): { date: string; minutes: Minutes } {
+  return nowInTimezone(timezone, new Date(iso));
+}

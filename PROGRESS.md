@@ -19,10 +19,32 @@
 - As contas de teste foram apagadas depois do teste.
 
 **Pendências reais**
-- **Conta da usuária:** ela cria a própria conta no app; em seguida, desativo novos cadastros.
 - **Provedor de e-mail:** decisão adiada para a Fase 4.
 - **Região do banco:** avaliar migrar para São Paulo (`sa-east-1`) se o app parecer lento.
 - **Lacunas para a Fase 2** (detalhes em `docs/decisoes-arquitetura.md`): janelas para tarefas domésticas (tema `casa`) e faixa de energia 5.
+
+## Fase 2A — Do repositório ao dia ✅ (26/11/2026, no ar)
+
+**Concluído**
+- **Fila de tarefas:** tema, projeto, prioridade, energia, duração, prazo e divisibilidade. Filtros, "a completar", e concluir, editar ou excluir.
+- **Captura rápida** em qualquer tela: botão "Capturar", botão flutuante no celular e tecla N.
+- **Atividade do bloco por data:** atividade livre, até 4 passos e tarefas da fila encaixadas, com sugestões compatíveis (tema, energia e tempo livre). Os estados "vago" e "especificado" aparecem no Hoje e no Calendário.
+- **Bloco Casa** (11:00–11:30, dias úteis) e **Planejar semana** com proposta e aprovação total ou parcial.
+  - Mostra o que fica "sem horário" e o motivo.
+  - Dá para encaixar à mão em qualquer horário livre.
+  - As plantas respeitam o intervalo.
+- **Registro de execução:** feito, parcial, adiar, não fiz e cancelar. Tarefa não concluída volta para a fila com o histórico.
+- **Itens de dias anteriores sem registro:** aparecem no Hoje.
+- **Comprometimento:** planejado × feito, por tema, hábitos (páginas matinais e academia) e histórico da casa.
+- **Navegação com 6 áreas**, com barra inferior no celular.
+- **Testes:** 70 unitários e 26 de banco, incluindo as invariantes 1, 2, 4, 5, 6, 7 e 8. Teste completo no endereço público passou, e nenhuma das 7 telas transborda no celular (320 e 390 px).
+- Migration aplicada em produção. Os dados existentes da usuária ficaram intactos (bloco Casa e hábitos acrescentados).
+- Novos cadastros desativados: só a conta da usuária existe.
+
+**Pendências reais**
+- **Usar 1 ou 2 semanas** antes de decidir a 2B (encaixe automático da fila, semana atípica, imprevistos e cronômetro 45/15).
+- **Tempo de casa:** os blocos Casa somam 120 min por semana, e a casa pede cerca de 210 min. Avaliar no uso se vale criar mais blocos Casa.
+- **Provedor de e-mail** (Fase 4) e **região do banco** (avaliar São Paulo).
 
 ## Próximas fases
 - Fase 2 — Fila de pendências, especificação prévia e motor de planejamento.

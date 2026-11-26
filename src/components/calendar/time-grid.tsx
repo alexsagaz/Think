@@ -25,9 +25,24 @@ import {
 } from "@/components/ui/dialog";
 import { assignLanes } from "@/lib/calendar/layout";
 import { formatShortDate, formatWeekdayList, KIND_LABEL, THEME_LABEL, WEEKDAY_RECURRING, WEEKDAY_SHORT } from "@/lib/labels";
+
+/** Texto curto do plano do bloco na data. */
+function planLabel(plan: BlockPlanView): string | null {
+  if (plan.specStatus === "vago") return "vago";
+  if (plan.focus) return plan.focus;
+  const first = plan.children[0];
+  if (first) return `${first.status === "concluido" ? "✓ " : "• "}${first.title}`;
+  if (plan.checklist.length) return `${plan.checklist.filter((s) => s.done).length}/${plan.checklist.length} passos`;
+  if (plan.instanceStatus && plan.instanceStatus !== "planejado") return plan.instanceStatus === "concluido" ? "✓ feito" : null;
+  return null;
+}
 import { formatHHMM, snapMinutes } from "@/lib/scheduler/time";
 import type { Weekday } from "@/lib/scheduler/types";
 import { cn } from "@/lib/utils";
+import { unallocateAction } from "@/app/(app)/day-actions";
+import { BlockDayDialog } from "@/components/day/block-day-dialog";
+import { OutcomeControl } from "@/components/day/outcome-control";
+import type { BlockPlanView, ItemView } from "@/components/day/types";
 import { BlockDialog } from "./block-dialog";
 import { blockClasses, KIND_ICON } from "./block-style";
 import { ConflictList } from "./conflict-list";
@@ -65,6 +80,8 @@ export function TimeGrid({ days, profiles, mode, nowMinutes }: TimeGridProps) {
   const [pending, setPending] = useState<PendingMove | null>(null);
   const [saving, startSaving] = useTransition();
   const [dialog, setDialog] = useState<{ block: BlockView | null; draft: NewBlockDraft | null } | null>(null);
+  const [dayPlan, setDayPlan] = useState<BlockPlanView | null>(null);
+  const [looseItem, setLooseItem] = useState<ItemView | null>(null);
   const justDragged = useRef(false);
 
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }));
@@ -117,9 +134,10 @@ export function TimeGrid({ days, profiles, mode, nowMinutes }: TimeGridProps) {
     }
   };
 
-  const openBlock = (block: BlockView) => {
+  const openBlock = (block: BlockView, plan: BlockPlanView | null) => {
     if (justDragged.current) return;
-    setDialog({ block, draft: null });
+    if (plan && (block.acceptsTasks || block.isHabit)) setDayPlan(plan);
+    else setDialog({ block, draft: null });
   };
 
   const openDraft = (day: DayColumnView, minutes: number) => {
@@ -182,6 +200,7 @@ export function TimeGrid({ days, profiles, mode, nowMinutes }: TimeGridProps) {
                 nowMinutes={day.isToday ? nowMinutes : null}
                 pending={pending}
                 onOpenBlock={openBlock}
+                onOpenLoose={setLooseItem}
                 onEmptyClick={(m) => openDraft(day, m)}
                 compact={mode === "semana"}
               />
@@ -245,6 +264,47 @@ export function TimeGrid({ days, profiles, mode, nowMinutes }: TimeGridProps) {
         )}
       </Dialog>
 
+      <BlockDayDialog
+        open={dayPlan !== null}
+        onOpenChange={(o) => !o && setDayPlan(null)}
+        plan={dayPlan ? (days.find((d) => d.date === dayPlan.date)?.plan?.blocks.find((b) => b.block.id === dayPlan.block.id) ?? dayPlan) : null}
+        onEditTemplate={() => {
+          const block = dayPlan?.block ?? null;
+          setDayPlan(null);
+          setDialog({ block, draft: null });
+        }}
+      />
+
+      <Dialog open={looseItem !== null} onOpenChange={(o) => !o && setLooseItem(null)}>
+        {looseItem && (
+          <DialogContent className="sm:max-w-sm">
+            <DialogHeader>
+              <DialogTitle>{looseItem.title}</DialogTitle>
+              <DialogDescription>
+                {formatShortDate(looseItem.date)} · {formatHHMM(looseItem.start)}–{formatHHMM(looseItem.end)} · encaixado fora dos blocos
+              </DialogDescription>
+            </DialogHeader>
+            <OutcomeControl target={{ kind: "item", itemId: looseItem.id }} status={looseItem.status} />
+            <DialogFooter>
+              {looseItem.status === "planejado" && (
+                <Button
+                  variant="ghost"
+                  onClick={async () => {
+                    const r = await unallocateAction({ itemId: looseItem.id });
+                    if (r.ok) toast.success(r.message ?? "Removido.");
+                    else toast.error(r.error ?? "Não foi possível remover.");
+                    setLooseItem(null);
+                  }}
+                >
+                  Remover do dia
+                </Button>
+              )}
+              <Button variant="outline" onClick={() => setLooseItem(null)}>Fechar</Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
+
       <BlockDialog
         open={dialog !== null}
         onOpenChange={(o) => !o && setDialog(null)}
@@ -265,17 +325,22 @@ interface DayColumnProps {
   nowMinutes: number | null;
   pending: PendingMove | null;
   compact: boolean;
-  onOpenBlock: (block: BlockView) => void;
+  onOpenBlock: (block: BlockView, plan: BlockPlanView | null) => void;
+  onOpenLoose: (item: ItemView) => void;
   onEmptyClick: (minutes: number) => void;
 }
 
-function DayColumn({ day, height, hours, rangeStart, pxPerMin, nowMinutes, pending, compact, onOpenBlock, onEmptyClick }: DayColumnProps) {
+function DayColumn({ day, height, hours, rangeStart, pxPerMin, nowMinutes, pending, compact, onOpenBlock, onOpenLoose, onEmptyClick }: DayColumnProps) {
   const positioned = day.blocks.map((block) => {
     const key = `${day.date}|${block.id}`;
     const moved = pending?.key === key ? { start: pending.start, end: pending.end } : null;
     return { block, key, start: moved?.start ?? block.start, end: moved?.end ?? block.end, moved: Boolean(moved) };
   });
-  const lanes = assignLanes(positioned.map((p) => ({ id: p.key, start: p.start, end: p.end })));
+  const loose = day.plan?.loose ?? [];
+  const lanes = assignLanes([
+    ...positioned.map((p) => ({ id: p.key, start: p.start, end: p.end })),
+    ...loose.map((i) => ({ id: `solto:${i.id}`, start: i.start, end: i.end })),
+  ]);
 
   return (
     <div
@@ -298,8 +363,10 @@ function DayColumn({ day, height, hours, rangeStart, pxPerMin, nowMinutes, pendi
 
       {positioned.map(({ block, key, start, end, moved }) => {
         const lane = lanes.get(key) ?? { lane: 0, lanes: 1 };
+        const plan = day.plan?.blocks.find((b) => b.block.id === block.id) ?? null;
         return (
           <DraggableBlock
+            plan={plan}
             key={key}
             id={key}
             block={block}
@@ -313,8 +380,29 @@ function DayColumn({ day, height, hours, rangeStart, pxPerMin, nowMinutes, pendi
             pxPerMin={pxPerMin}
             moved={moved}
             compact={compact}
-            onOpen={() => onOpenBlock(block)}
+            onOpen={() => onOpenBlock(block, plan)}
           />
+        );
+      })}
+
+      {loose.map((i) => {
+        const lane = lanes.get(`solto:${i.id}`) ?? { lane: 0, lanes: 1 };
+        return (
+          <button
+            key={i.id}
+            type="button"
+            onClick={() => onOpenLoose(i)}
+            className="absolute z-[5] overflow-hidden rounded-md border border-dashed border-tema-casa bg-tema-casa/15 px-1.5 text-left text-[11px] leading-tight"
+            style={{
+              top: (i.start - rangeStart) * pxPerMin,
+              height: Math.max((i.end - i.start) * pxPerMin, 14),
+              left: `calc(${(lane.lane / lane.lanes) * 100}% + 2px)`,
+              width: `calc(${100 / lane.lanes}% - 4px)`,
+            }}
+            aria-label={`${i.title}, ${formatHHMM(i.start)}–${formatHHMM(i.end)}, encaixado fora dos blocos`}
+          >
+            <span className="block truncate">{i.status === "concluido" ? "✓ " : ""}{i.title}</span>
+          </button>
         );
       })}
 
@@ -332,6 +420,7 @@ function DayColumn({ day, height, hours, rangeStart, pxPerMin, nowMinutes, pendi
 }
 
 interface DraggableBlockProps {
+  plan: BlockPlanView | null;
   id: string;
   block: BlockView;
   weekday: Weekday;
@@ -347,7 +436,7 @@ interface DraggableBlockProps {
   onOpen: () => void;
 }
 
-function DraggableBlock({ id, block, weekday, top, height, leftPct, widthPct, start, end, pxPerMin, moved, compact, onOpen }: DraggableBlockProps) {
+function DraggableBlock({ plan, id, block, weekday, top, height, leftPct, widthPct, start, end, pxPerMin, moved, compact, onOpen }: DraggableBlockProps) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id, data: { block, weekday } });
   const delta = transform ? snapMinutes(transform.y / pxPerMin, SNAP) : 0;
   const shownStart = start + delta;
@@ -389,6 +478,16 @@ function DraggableBlock({ id, block, weekday, top, height, leftPct, widthPct, st
           {!compact && block.theme ? ` · ${THEME_LABEL[block.theme]}` : ""}
         </span>
       )}
+      {plan && duration >= 40 && !isDragging && planLabel(plan) && (
+        <span className={cn("block truncate", plan.specStatus === "vago" ? "italic text-amber-800" : "font-medium")}>{planLabel(plan)}</span>
+      )}
+      {plan && duration >= 60 && !isDragging &&
+        plan.children.slice(plan.focus ? 0 : 1, 3).map((c) => (
+          <span key={c.id} className="block truncate opacity-80">
+            {c.status === "concluido" ? "✓ " : "• "}
+            {c.title}
+          </span>
+        ))}
     </button>
   );
 }

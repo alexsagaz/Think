@@ -7,9 +7,16 @@ import { endsAfterStart, isValidHHMM, parseHHMM } from "@/lib/scheduler/time";
 import {
   BLOCK_KINDS,
   ENERGY_LEVELS,
+  ITEM_SOURCES,
+  ITEM_STATUSES,
+  OCCURRENCE_STATUSES,
+  OUTCOMES,
+  TASK_STATUSES,
   THEMES,
   WEEKDAYS,
+  type Occurrence,
   type RecurringActivity,
+  type Task,
   type RoutineBlock,
   type RoutineProfile,
   type UserPreferences,
@@ -51,6 +58,7 @@ export const blockRowSchema = z
     accepts_tasks: z.boolean(),
     active: z.boolean(),
     notes: z.string().nullable(),
+    is_habit: z.boolean(),
   })
   .transform(
     (r): RoutineBlock => ({
@@ -66,6 +74,7 @@ export const blockRowSchema = z
       acceptsTasks: r.accepts_tasks,
       active: r.active,
       notes: r.notes,
+      isHabit: r.is_habit,
     }),
   );
 
@@ -138,6 +147,7 @@ export const blockInputSchema = z
     energyLevel: energySchema.nullable(),
     acceptsTasks: z.boolean(),
     active: z.boolean(),
+    isHabit: z.boolean().default(false),
     notes: z
       .string()
       .trim()
@@ -175,3 +185,151 @@ export const assignWeekdayInputSchema = z.object({
 export const blockIdSchema = z.object({ blockId: z.uuid() });
 
 export const toggleActiveInputSchema = z.object({ blockId: z.uuid(), active: z.boolean() });
+
+// ---------- Fase 2A ----------
+
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+export const projectRowSchema = z
+  .object({ id: z.uuid(), name: z.string(), theme: themeSchema.nullable(), archived: z.boolean() })
+  .transform((r) => ({ id: r.id, name: r.name, theme: r.theme, archived: r.archived }));
+export type Project = z.output<typeof projectRowSchema>;
+
+export const taskRowSchema = z
+  .object({
+    id: z.uuid(),
+    title: z.string(),
+    notes: z.string().nullable(),
+    theme: themeSchema.nullable(),
+    project_id: z.uuid().nullable(),
+    priority: z.number().int(),
+    energy_level: energySchema.nullable(),
+    estimated_min: z.number().int().nullable(),
+    deadline_at: z.string().nullable(),
+    divisibility: z.enum(["nao_divisivel", "divisivel"]),
+    min_session_min: z.number().int().nullable(),
+    status: z.enum(TASK_STATUSES),
+    times_postponed: z.number().int(),
+    queued_at: z.string(),
+    task_sessions: z.array(z.object({ minutes: z.number().int() })).optional(),
+  })
+  .transform(
+    (r): Task => ({
+      id: r.id,
+      title: r.title,
+      notes: r.notes,
+      theme: r.theme,
+      projectId: r.project_id,
+      priority: r.priority,
+      energyLevel: r.energy_level,
+      estimatedMin: r.estimated_min,
+      deadlineAt: r.deadline_at,
+      divisibility: r.divisibility,
+      minSessionMin: r.min_session_min,
+      status: r.status,
+      timesPostponed: r.times_postponed,
+      queuedAt: r.queued_at,
+      doneMin: (r.task_sessions ?? []).reduce((s, x) => s + x.minutes, 0),
+    }),
+  );
+
+export const checklistSchema = z
+  .array(z.object({ text: z.string().trim().min(1).max(140), done: z.boolean() }))
+  .max(4, "Use no máximo 4 passos.");
+
+/** Linha de scheduled_items (start/end convertidos para minutos locais depois). */
+export const itemRowSchema = z.object({
+  id: z.uuid(),
+  date: isoDate,
+  start_at: z.string(),
+  end_at: z.string(),
+  source: z.enum(ITEM_SOURCES),
+  routine_block_id: z.uuid().nullable(),
+  task_id: z.uuid().nullable(),
+  occurrence_id: z.uuid().nullable(),
+  title: z.string(),
+  theme: themeSchema.nullable(),
+  status: z.enum(ITEM_STATUSES),
+  focus: z.string().nullable(),
+  checklist: z.unknown(),
+});
+export type ItemRow = z.output<typeof itemRowSchema>;
+
+export const occurrenceRowSchema = z
+  .object({
+    id: z.uuid(),
+    activity_id: z.uuid(),
+    original_date: isoDate,
+    planned_date: isoDate,
+    status: z.enum(OCCURRENCE_STATUSES),
+  })
+  .transform(
+    (r): Occurrence => ({
+      id: r.id,
+      activityId: r.activity_id,
+      originalDate: r.original_date,
+      plannedDate: r.planned_date,
+      status: r.status,
+    }),
+  );
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((v) => (v ? v : null));
+
+export const taskInputSchema = z.object({
+  id: z.uuid().optional(),
+  title: z.string().trim().min(1, "Informe um título.").max(200, "Use no máximo 200 caracteres."),
+  notes: optionalText(4000),
+  theme: themeSchema.nullable().optional().transform((v) => v ?? null),
+  projectId: z.uuid().nullable().optional().transform((v) => v ?? null),
+  newProjectName: optionalText(80),
+  priority: z.number().int().min(1).max(5).default(3),
+  energyLevel: energySchema.nullable().optional().transform((v) => v ?? null),
+  estimatedMin: z.number().int().min(5, "Mínimo de 5 min.").max(1440).nullable().optional().transform((v) => v ?? null),
+  deadline: isoDate.nullable().optional().transform((v) => v ?? null),
+  divisibility: z.enum(["nao_divisivel", "divisivel"]).default("nao_divisivel"),
+  minSessionMin: z.number().int().min(5).max(600).nullable().optional().transform((v) => v ?? null),
+});
+export type TaskInput = z.input<typeof taskInputSchema>;
+
+export const blockPlanInputSchema = z.object({
+  blockId: z.uuid(),
+  date: isoDate,
+  focus: optionalText(300),
+  checklist: checklistSchema,
+});
+export type BlockPlanInput = z.input<typeof blockPlanInputSchema>;
+
+export const allocateInputSchema = z.object({
+  taskId: z.uuid(),
+  blockId: z.uuid(),
+  date: isoDate,
+});
+
+export const placeAtInputSchema = z.object({
+  itemKind: z.enum(["tarefa", "ocorrencia"]),
+  id: z.uuid(),
+  date: isoDate,
+  start: hhmmSchema,
+  blockId: z.uuid().nullable(),
+});
+
+export const executionInputSchema = z.object({
+  itemId: z.uuid(),
+  outcome: z.enum(OUTCOMES),
+  actualMin: z.number().int().min(0).max(1440).nullable().optional().transform((v) => v ?? null),
+  notes: optionalText(1000),
+});
+
+export const blockExecutionInputSchema = z.object({
+  blockId: z.uuid(),
+  date: isoDate,
+  outcome: z.enum(OUTCOMES),
+  actualMin: z.number().int().min(0).max(1440).nullable().optional().transform((v) => v ?? null),
+});

@@ -46,6 +46,7 @@ interface FormState {
   energy: `${EnergyLevel}` | "none";
   acceptsTasks: boolean;
   active: boolean;
+  isHabit: boolean;
   notes: string;
 }
 
@@ -64,6 +65,7 @@ function initialState(block: BlockView | null, draft: NewBlockDraft | null): For
       energy: block.energyLevel ? (String(block.energyLevel) as `${EnergyLevel}`) : "none",
       acceptsTasks: block.acceptsTasks,
       active: block.active,
+      isHabit: block.isHabit,
       notes: block.notes ?? "",
     };
   }
@@ -79,6 +81,7 @@ function initialState(block: BlockView | null, draft: NewBlockDraft | null): For
     energy: "none",
     acceptsTasks: false,
     active: true,
+    isHabit: false,
     notes: "",
   };
 }
@@ -133,6 +136,7 @@ export function BlockDialog({ open, onOpenChange, profiles, block, draft = null 
           energyLevel: form.energy === "none" ? null : (Number(form.energy) as EnergyLevel),
           acceptsTasks: form.acceptsTasks,
           active: form.active,
+          isHabit: form.isHabit,
           notes: form.notes,
         },
         force,
@@ -143,7 +147,7 @@ export function BlockDialog({ open, onOpenChange, profiles, block, draft = null 
       } else if (result.conflicts) {
         setConflicts(result.conflicts);
       } else {
-        setError(result.error);
+        setError(result.error ?? "Não foi possível salvar.");
         setFieldErrors(result.fieldErrors ?? {});
       }
     });
@@ -340,6 +344,10 @@ export function BlockDialog({ open, onOpenChange, profiles, block, draft = null 
               <label className="flex items-center gap-2">
                 <Checkbox checked={form.active} onCheckedChange={(c) => update("active", c === true)} />
                 Ativo
+              </label>
+              <label className="flex items-center gap-2">
+                <Checkbox checked={form.isHabit} onCheckedChange={(c) => update("isHabit", c === true)} />
+                Acompanhar como hábito
               </label>
             </div>
           </div>

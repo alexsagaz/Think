@@ -59,6 +59,8 @@ export interface RoutineBlock {
   acceptsTasks: boolean;
   active: boolean;
   notes: string | null;
+  /** Acompanhado como hábito no registro de execução. */
+  isHabit: boolean;
 }
 
 export interface Routine {
@@ -94,4 +96,78 @@ export interface UserPreferences {
   studyFocusMin: number;
   studyBreakMin: number;
   defaultMinSessionMin: number;
+}
+
+// ---------- Fase 2A: camada por data, tarefas e execução ----------
+
+export const ITEM_SOURCES = ["rotina", "tarefa", "recorrencia", "externo"] as const;
+export type ItemSource = (typeof ITEM_SOURCES)[number];
+
+export const ITEM_STATUSES = ["planejado", "concluido", "parcial", "adiado", "cancelado", "nao_iniciado"] as const;
+export type ItemStatus = (typeof ITEM_STATUSES)[number];
+
+export const OUTCOMES = ["concluida", "parcial", "adiada", "nao_iniciada", "cancelada"] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+
+export interface ChecklistStep {
+  text: string;
+  done: boolean;
+}
+
+/** Item de uma data (instância de bloco, tarefa encaixada ou tarefa de casa). */
+export interface DayItem {
+  id: string;
+  date: string;
+  start: Minutes;
+  end: Minutes;
+  source: ItemSource;
+  blockId: string | null;
+  taskId: string | null;
+  occurrenceId: string | null;
+  title: string;
+  theme: Theme | null;
+  status: ItemStatus;
+  focus: string | null;
+  checklist: ChecklistStep[];
+}
+
+export const TASK_STATUSES = ["na_fila", "agendada", "concluida", "cancelada"] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+
+export interface Task {
+  id: string;
+  title: string;
+  notes: string | null;
+  theme: Theme | null;
+  projectId: string | null;
+  priority: number;
+  energyLevel: EnergyLevel | null;
+  estimatedMin: number | null;
+  deadlineAt: string | null;
+  divisibility: "nao_divisivel" | "divisivel";
+  minSessionMin: number | null;
+  status: TaskStatus;
+  timesPostponed: number;
+  queuedAt: string;
+  /** Minutos já feitos (soma das sessões). */
+  doneMin: number;
+}
+
+export const OCCURRENCE_STATUSES = [
+  "pendente",
+  "agendada",
+  "concluida",
+  "parcial",
+  "adiada",
+  "cancelada",
+  "nao_iniciada",
+] as const;
+export type OccurrenceStatus = (typeof OCCURRENCE_STATUSES)[number];
+
+export interface Occurrence {
+  id: string;
+  activityId: string;
+  originalDate: string;
+  plannedDate: string;
+  status: OccurrenceStatus;
 }

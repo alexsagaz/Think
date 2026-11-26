@@ -9,5 +9,6 @@ export interface ConflictView {
 
 export type ActionResult =
   | { ok: true; message?: string }
-  | { ok: false; error: string; fieldErrors?: Record<string, string>; conflicts?: undefined }
-  | { ok: false; conflicts: ConflictView[]; error?: undefined };
+  | { ok: false; error: string; fieldErrors?: Record<string, string>; conflicts?: undefined; warnings?: undefined }
+  | { ok: false; conflicts: ConflictView[]; error?: undefined; warnings?: undefined; fieldErrors?: undefined }
+  | { ok: false; warnings: string[]; error?: undefined; conflicts?: undefined; fieldErrors?: undefined };

@@ -1,3 +1,4 @@
+import type { DayPlanView } from "@/components/day/types";
 import type { BlockKind, EnergyLevel, Theme, Weekday } from "@/lib/scheduler/types";
 
 /** Bloco serializável enviado do servidor para os componentes de cliente. */
@@ -16,6 +17,7 @@ export interface BlockView {
   acceptsTasks: boolean;
   active: boolean;
   notes: string | null;
+  isHabit: boolean;
 }
 
 export interface ProfileView {
@@ -31,6 +33,8 @@ export interface DayColumnView {
   profile: ProfileView | null;
   isToday: boolean;
   blocks: BlockView[];
+  /** Conteúdo da data (atividades, encaixes). */
+  plan?: DayPlanView;
 }
 
 /** Valores iniciais para criar um bloco novo. */

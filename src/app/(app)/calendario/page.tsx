@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarLegend } from "@/components/calendar/legend";
 import { TimeGrid } from "@/components/calendar/time-grid";
+import { UnplacedList } from "@/components/day/unplaced-list";
+import { loadDayPlans } from "@/lib/day/load";
 import { Button } from "@/components/ui/button";
 import { getAppContext } from "@/lib/app-context";
 import { toDayColumns, toProfileView } from "@/lib/calendar/views";
@@ -35,7 +37,9 @@ export default async function CalendarioPage({
 
   const routine = await loadRoutine(ctx.db);
   const projected = mode === "dia" ? [projectDay(routine, date, ctx.timezone)] : projectWeek(routine, date, ctx.timezone);
-  const days = toDayColumns(projected, routine, now.date);
+  const plans = await loadDayPlans(ctx.db, routine, projected.map((d) => d.date), ctx.timezone);
+  const days = toDayColumns(projected, routine, now.date).map((d, i) => ({ ...d, plan: plans[i] }));
+  const unplaced = plans.flatMap((p) => p.unplaced);
   const step = mode === "dia" ? 1 : 7;
 
   const week = weekDates(date);
@@ -86,8 +90,8 @@ export default async function CalendarioPage({
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Você está editando o modelo semanal. No computador, arraste um bloco para mudar o horário. Clique num bloco para
-        editar ou num espaço vazio para criar.
+        Clique num bloco para planejar o que fazer nesse dia (e, de lá, editar o modelo semanal). Arrastar um bloco (no
+        computador) muda o horário no modelo. Clique num espaço vazio para criar um bloco.
       </p>
 
       <TimeGrid
@@ -97,6 +101,8 @@ export default async function CalendarioPage({
         mode={mode}
         nowMinutes={days.some((d) => d.isToday) ? now.minutes : null}
       />
+
+      <UnplacedList items={unplaced} defaultDate={now.date > date ? now.date : date} title="Tarefas de casa sem horário neste período" />
 
       <CalendarLegend />
     </div>

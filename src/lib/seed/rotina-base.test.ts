@@ -83,7 +83,28 @@ describe("integridade da rotina-base", () => {
       accepts_tasks: false,
       active: true,
       notes: null,
+      is_habit: false,
     });
     expect(payload.preferences.timezone).toBe("America/Sao_Paulo");
+  });
+});
+
+describe("Fase 2A na rotina-base", () => {
+  it("bloco Casa 11:00–11:30 só nos dias do perfil padrão", () => {
+    for (const day of WEEKDAYS) {
+      const casa = blocksForWeekday(routine, day).filter((b) => b.theme === "casa");
+      if ([1, 2, 3, 5].includes(day)) {
+        expect(casa).toHaveLength(1);
+        expect([casa[0]!.start, casa[0]!.end, casa[0]!.acceptsTasks]).toEqual([660, 690, true]);
+      } else {
+        expect(casa).toHaveLength(0);
+      }
+    }
+  });
+
+  it("hábitos padrão: páginas matinais e academia; blocos pessoais sensíveis nunca", () => {
+    const habits = new Set(routine.blocks.filter((b) => b.isHabit).map((b) => b.title));
+    expect([...habits].sort()).toEqual(["Academia / exercício", "Páginas matinais"]);
+    expect(routine.blocks.find((b) => b.title === "Alimentar Asta e tomar remédios")?.isHabit).toBe(false);
   });
 });

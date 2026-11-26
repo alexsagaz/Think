@@ -94,7 +94,45 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
 30. **Chaves de acesso de gerenciamento** (Supabase Access Token e Vercel Token). Ficam salvas como segredos de rede do ambiente de desenvolvimento e são injetadas pelo proxy: o código e o repositório nunca veem o valor. A usuária pode revogá-las a qualquer momento nos painéis.
 31. **Layout no celular.** Grades com conteúdo truncado usam `grid-cols-[minmax(0,1fr)]`. Sem isso, textos longos esticavam a página além da largura da tela (encontrado no teste em celular de 320 e 390 px).
 
+## Fase 2A — decisões (26/11/2026)
+
+32. **Ordem das etapas.** A 2A ("do repositório ao dia") vem antes do motor automático (2B), dos indicadores completos (2C), da IA (3) e das integrações (4).
+33. **Princípios de design** (valem para todas as telas):
+    - **Previsível e literal:** nada muda na agenda sem aprovação, e cada bloco mostra uma próxima ação concreta.
+    - **Pausa depois do almoço intocável:** é âncora fixa e nunca recebe itens.
+    - **Fim de bloco visível:** a transição para o próximo bloco aparece com clareza.
+    - **Registro não punitivo:** "parcial" conta como avanço, "cancelado" não é falha, e não há sequência que "quebra" em vermelho.
+    - **Pouco estímulo visual:** sem notificações agressivas.
+    - **Carga ajustada à energia de cada horário.**
+34. **Camada por data sobre o modelo semanal.** O modelo (`routine_blocks`) continua sendo a base. O que é de uma data específica fica em `scheduled_items`:
+    - **instância do bloco** (`source = 'rotina'`, uma por bloco e data): atividade livre (`focus`), passos (`checklist`, até 4) e execução;
+    - **tarefa encaixada** (`source = 'tarefa'`): normalmente dentro de um bloco (`routine_block_id`);
+    - **tarefa de casa encaixada** (`source = 'recorrencia'`): dentro de um bloco Casa ou, por edição manual, num horário livre (sem bloco).
+    - Editar o modelo continua valendo para todas as semanas. O conteúdo por data não é apagado.
+35. **"Vago" × "especificado" é calculado:** um bloco produtivo é "especificado" quando tem atividade livre, pelo menos um passo ou pelo menos uma tarefa encaixada.
+36. **Bloco "Casa":** 11:00–11:30, tema `casa`, nos dias do perfil padrão (seg, ter, qua e sex). Decisão da usuária.
+    - Quinta, sábado e domingo não têm bloco Casa: a proposta passa as tarefas para o dia útil mais próximo da mesma semana.
+    - As plantas só podem andar ±1 dia e respeitam o intervalo mínimo.
+    - Os blocos somam 120 min por semana, e a casa pede cerca de 210 min. O que não couber aparece como "sem horário" e pode ser encaixado à mão em qualquer horário livre.
+37. **Planejar semana (casa) usa propostas** (`planning_proposals`).
+    - O app gera as ocorrências que faltam (sem duplicar, ligadas à mesma atividade) e propõe horários.
+    - Nada é gravado na agenda antes da aprovação, que pode ser total ou parcial. A função `aprovar_proposta` grava tudo numa transação.
+37b. **Primeira geração da semana corrente.** Só gera ocorrências de hoje em diante. Dias que já passaram antes do planejamento não viram pendência artificial. Pendências e adiamentos reais continuam acumulando.
+38. **Intervalo das plantas.** Uma ocorrência só é gerada se estiver a pelo menos `target_interval_days − 1` dias da anterior. Se ficar perto demais, ela é empurrada para a anterior + intervalo, dentro da semana.
+39. **Registro de execução** (`registrar_execucao`, numa transação):
+    - Cada marcação grava um `execution_record` e atualiza o item.
+    - **Tarefas:** concluída → `concluida`; parcial → sessão com os minutos e volta para a fila; adiada ou não iniciada → volta para a fila com `times_postponed + 1`; cancelada → volta para a fila sem contar adiamento.
+    - **Ocorrências** recebem o mesmo status.
+    - A última marcação é a que vale, e dá para corrigir.
+40. **Itens de dias anteriores sem registro.**
+    - Tarefas cujos encaixes ficaram todos no passado sem registro voltam para a fila automaticamente, sem contar adiamento.
+    - O Hoje mostra esses itens para registro com um toque.
+41. **Rastreador único:** hábitos (blocos com `is_habit`; por padrão, páginas matinais e academia) + planejado × feito (atividades, tarefas e casa). Blocos pessoais sensíveis nunca são marcados como hábito por padrão e não entram em indicadores.
+42. **Projetos simples** (`projects`: nome, tema e arquivado). Inspirado no jeito como a usuária já organiza tarefas.
+43. **Captura rápida:** botão "+" e tecla `N`. Só o título é obrigatório. Uma tarefa sem tema, energia ou duração aparece como "a completar" e não entra nas sugestões automáticas.
+44. **Navegação com 6 áreas.** No celular vira uma barra inferior com rótulos curtos.
+
 ## Lacunas abertas (decidir no início da Fase 2)
 
-- **Tarefas domésticas sem bloco de tema `casa`.** A grade não tem bloco `casa`, e a compatibilidade de tema é rígida, então o motor não teria onde alocar essas tarefas. Proposta: tratar os intervalos livres (ex.: 11:00–11:30, 12:45–13:45 e 19:10–20:45) como "janelas livres" que aceitam `casa`, respeitando a curva de energia.
+- ~~Tarefas domésticas sem bloco de tema `casa`~~: resolvido na decisão 36.
 - **Energia 5 ("muito alta") sem horário.** Nenhuma faixa da curva tem energia 5, então tarefas com essa exigência nunca encaixariam. Opções: elevar alguma faixa (ex.: 09:30–11:00) ou limitar a energia exigida a 4.

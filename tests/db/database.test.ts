@@ -85,7 +85,7 @@ afterAll(async () => {
 });
 
 describe("migrations", () => {
-  it("criam as 11 tabelas do núcleo com RLS ativo", async () => {
+  it("criam as 12 tabelas do núcleo com RLS ativo", async () => {
     const { rows } = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select c.relname, c.relrowsecurity
          from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -95,6 +95,7 @@ describe("migrations", () => {
       "execution_records",
       "integrations",
       "planning_proposals",
+      "projects",
       "recurring_activities",
       "recurring_occurrences",
       "routine_blocks",
@@ -148,7 +149,7 @@ describe("aplicar_rotina_base", () => {
       const profiles = (await c.query("select id, key, name, weekdays from public.routine_profiles")).rows;
       const blocks = (
         await c.query(
-          "select id, profile_id, title, weekdays, start_time, end_time, kind, theme, energy_level, accepts_tasks, active, notes from public.routine_blocks",
+          "select id, profile_id, title, weekdays, start_time, end_time, kind, theme, energy_level, accepts_tasks, active, notes, is_habit from public.routine_blocks",
         )
       ).rows;
       return {
@@ -338,5 +339,224 @@ describe("dividir_bloco", () => {
         await c.query("select public.dividir_bloco($1, 2::smallint, '09:45', '11:00')", [id]);
       }),
     );
+  });
+});
+
+describe("Fase 2A", () => {
+  const q = async <T = Record<string, unknown>>(c: pg.Client, sql: string, params: unknown[] = []) =>
+    (await c.query(sql, params)).rows as T[];
+
+  async function newTask(c: pg.Client, title = "Bordar a peça", extra = "") {
+    return (
+      await q<{ id: string }>(
+        c,
+        `insert into public.tasks (title, theme, energy_level, estimated_min, divisibility, min_session_min${extra ? ", " + extra.split("=")[0] : ""})
+         values ($1, 'artesanato', 3, 60, 'divisivel', 20${extra ? ", " + extra.split("=")[1] : ""}) returning id`,
+        [title],
+      )
+    )[0]!.id;
+  }
+  async function blockId(c: pg.Client, title: string) {
+    return (await q<{ id: string }>(c, "select id from public.routine_blocks where title = $1 limit 1", [title]))[0]!.id;
+  }
+
+  it("projetos têm RLS e se ligam a tarefas da mesma usuária", async () => {
+    const pid = await asUser(
+      USER_A,
+      async (c) => {
+        const p = (await q<{ id: string }>(c, "insert into public.projects (name, theme) values ('Reel bastidores', 'conteudo') returning id"))[0]!.id;
+        await c.query("insert into public.tasks (title, project_id) values ('Gravar', $1)", [p]);
+        return p;
+      },
+      { commit: true },
+    );
+    const seen = await asUser(USER_B, async (c) => (await q(c, "select * from public.projects")).length);
+    expect(seen).toBe(0);
+    await expectSqlError("23503", () =>
+      asUser(USER_B, (c) => c.query("insert into public.tasks (title, project_id) values ('X', $1)", [pid])),
+    );
+  });
+
+  it("encaixar tarefa marca como agendada; desencaixar devolve para a fila", async () => {
+    const res = await asUser(USER_A, async (c) => {
+      const t = await newTask(c);
+      const b = await blockId(c, "Bloco temático — Artesanato");
+      const item = (
+        await q<{ id: string }>(
+          c,
+          "select public.encaixar_tarefa($1, $2, '2026-12-01', '2026-12-01T12:30:00Z', '2026-12-01T13:30:00Z') as id",
+          [t, b],
+        )
+      )[0]!.id;
+      const s1 = (await q<{ status: string }>(c, "select status from public.tasks where id = $1", [t]))[0]!.status;
+      await c.query("select public.desencaixar_item($1)", [item]);
+      const s2 = (await q<{ status: string }>(c, "select status from public.tasks where id = $1", [t]))[0]!.status;
+      const left = (await q(c, "select 1 from public.scheduled_items where id = $1", [item])).length;
+      return { s1, s2, left };
+    });
+    expect(res).toEqual({ s1: "agendada", s2: "na_fila", left: 0 });
+  });
+
+  it("invariantes 6 e 7: parcial guarda progresso; adiada volta para a fila com histórico", async () => {
+    const res = await asUser(USER_A, async (c) => {
+      const t = await newTask(c);
+      const b = await blockId(c, "Bloco temático — Artesanato");
+      const enc = async (day: string) =>
+        (
+          await q<{ id: string }>(
+            c,
+            `select public.encaixar_tarefa($1, $2, $3::date, ($3 || 'T12:30:00Z')::timestamptz, ($3 || 'T13:00:00Z')::timestamptz) as id`,
+            [t, b, day],
+          )
+        )[0]!.id;
+      const i1 = await enc("2026-12-01");
+      await c.query("select public.registrar_execucao($1, 'parcial', 25)", [i1]);
+      const after1 = (await q(c, "select status, times_postponed from public.tasks where id = $1", [t]))[0];
+      const i2 = await enc("2026-12-04");
+      await c.query("select public.registrar_execucao($1, 'adiada')", [i2]);
+      const after2 = (await q(c, "select status, times_postponed from public.tasks where id = $1", [t]))[0];
+      const i3 = await enc("2026-12-07");
+      await c.query("select public.registrar_execucao($1, 'concluida', 35)", [i3]);
+      const after3 = (await q(c, "select status from public.tasks where id = $1", [t]))[0];
+      const minutes = (await q<{ sum: string }>(c, "select sum(minutes) from public.task_sessions where task_id = $1", [t]))[0]!.sum;
+      const records = (await q(c, "select outcome from public.execution_records where task_id = $1 order by recorded_at, outcome", [t])).length;
+      const items = (await q(c, "select status from public.scheduled_items where task_id = $1 order by date", [t])).map((r) => r.status);
+      return { after1, after2, after3, minutes: Number(minutes), records, items };
+    });
+    expect(res.after1).toEqual({ status: "na_fila", times_postponed: 0 });
+    expect(res.after2).toEqual({ status: "na_fila", times_postponed: 1 });
+    expect(res.after3).toEqual({ status: "concluida" });
+    expect(res.minutes).toBe(60);
+    expect(res.records).toBe(3);
+    expect(res.items).toEqual(["parcial", "adiado", "concluido"]);
+  });
+
+  it("devolve para a fila tarefas cujos encaixes ficaram no passado", async () => {
+    const res = await asUser(USER_A, async (c) => {
+      const t = await newTask(c, "Passada");
+      const b = await blockId(c, "Bloco temático — Artesanato");
+      await c.query("select public.encaixar_tarefa($1, $2, '2026-11-20', '2026-11-20T12:30:00Z', '2026-11-20T13:00:00Z')", [t, b]);
+      const n = (await q<{ n: number }>(c, "select public.devolver_tarefas_vencidas('2026-11-26') as n"))[0]!.n;
+      const st = (await q<{ status: string }>(c, "select status from public.tasks where id = $1", [t]))[0]!.status;
+      return { n, st };
+    });
+    expect(res.n).toBeGreaterThanOrEqual(1);
+    expect(res.st).toBe("na_fila");
+  });
+
+  it("invariante 8: proposta só grava o que foi aprovado; rejeitada não grava nada", async () => {
+    const res = await asUser(USER_A, async (c) => {
+      const act = (await q<{ id: string }>(c, "select id from public.recurring_activities where title = 'Limpar banheiro'"))[0]!.id;
+      const casa = await blockId(c, "Casa");
+      const payload = {
+        items: [
+          { key: "k1", activity_id: act, original_date: "2026-12-02", planned_date: "2026-12-02", block_id: casa, start_at: "2026-12-02T14:00:00Z", end_at: "2026-12-02T14:30:00Z", title: "Limpar banheiro" },
+          { key: "k2", activity_id: act, original_date: "2026-12-09", planned_date: "2026-12-09", block_id: casa, start_at: "2026-12-09T14:00:00Z", end_at: "2026-12-09T14:30:00Z", title: "Limpar banheiro" },
+        ],
+        unplaced: [],
+      };
+      const newProp = async () =>
+        (
+          await q<{ id: string }>(
+            c,
+            "insert into public.planning_proposals (type, range_start, range_end, payload) values ('semana', '2026-11-30', '2026-12-13', $1) returning id",
+            [JSON.stringify(payload)],
+          )
+        )[0]!.id;
+      const count = async () => Number((await q<{ count: string }>(c, "select count(*) from public.scheduled_items where source = 'recorrencia'"))[0]!.count);
+
+      const p0 = await newProp();
+      const before = await count();
+      const p1 = await newProp();
+      await c.query("select public.aprovar_proposta($1, $2)", [p1, ["k1"]]);
+      const afterPartial = await count();
+      const p2 = await newProp();
+      await c.query("select public.aprovar_proposta($1, $2)", [p2, []]);
+      const afterReject = await count();
+      const statuses = (await q<{ id: string; status: string }>(c, "select id, status from public.planning_proposals where id = any($1)", [[p0, p1, p2]]));
+      const occ = (await q(c, "select status from public.recurring_occurrences where activity_id = $1 and original_date = '2026-12-02'", [act]))[0];
+      return { before, afterPartial, afterReject, statuses: Object.fromEntries(statuses.map((s) => [s.id === p0 ? "p0" : s.id === p1 ? "p1" : "p2", s.status])), occ };
+    });
+    expect(res.before).toBe(0);
+    expect(res.afterPartial).toBe(1);
+    expect(res.afterReject).toBe(1);
+    expect(res.statuses).toEqual({ p0: "pendente", p1: "aprovada_parcial", p2: "rejeitada" });
+    expect(res.occ).toEqual({ status: "agendada" });
+  });
+
+  it("registrar execução de ocorrência atualiza o histórico da recorrência", async () => {
+    const res = await asUser(USER_A, async (c) => {
+      const act = (await q<{ id: string }>(c, "select id from public.recurring_activities where title = 'Regar plantas'"))[0]!.id;
+      const occ = (
+        await q<{ id: string }>(
+          c,
+          "insert into public.recurring_occurrences (activity_id, original_date, planned_date, status) values ($1, '2026-12-01', '2026-12-01', 'agendada') returning id",
+          [act],
+        )
+      )[0]!.id;
+      const item = (
+        await q<{ id: string }>(
+          c,
+          `insert into public.scheduled_items (date, start_at, end_at, source, occurrence_id, title, kind, theme)
+           values ('2026-12-01', '2026-12-01T14:00:00Z', '2026-12-01T14:10:00Z', 'recorrencia', $1, 'Regar plantas', 'remanejavel_semana', 'casa') returning id`,
+          [occ],
+        )
+      )[0]!.id;
+      await c.query("select public.registrar_execucao($1, 'concluida')", [item]);
+      return (await q(c, "select status, done_at is not null as feito from public.recurring_occurrences where id = $1", [occ]))[0];
+    });
+    expect(res).toEqual({ status: "concluida", feito: true });
+  });
+
+  it("outra usuária não registra execução nem aprova propostas alheias", async () => {
+    const item = await asUser(
+      USER_A,
+      async (c) =>
+        (
+          await q<{ id: string }>(
+            c,
+            `insert into public.scheduled_items (date, start_at, end_at, source, title, kind)
+             values ('2026-12-01', '2026-12-01T10:00:00Z', '2026-12-01T10:30:00Z', 'tarefa', 'Minha', 'remanejavel_dia') returning id`,
+          )
+        )[0]!.id,
+      { commit: true },
+    );
+    await expectSqlError("P0001", () => asUser(USER_B, (c) => c.query("select public.registrar_execucao($1, 'concluida')", [item])));
+  });
+});
+
+describe("Fase 2A — reencaixe de casa", () => {
+  it("tarefa de casa adiada pode ser encaixada de novo; duas planejadas ao mesmo tempo, não", async () => {
+    const res = await asUser(USER_A, async (c) => {
+      const act = (await c.query("select id from public.recurring_activities where title = 'Lavar roupas'")).rows[0].id;
+      const occ = (
+        await c.query(
+          "insert into public.recurring_occurrences (activity_id, original_date, planned_date, status) values ($1, '2026-12-05', '2026-12-05', 'pendente') returning id",
+          [act],
+        )
+      ).rows[0].id;
+      const enc = (day: string) =>
+        c.query(
+          `select public.encaixar_ocorrencia($1, null, $2::date, ($2 || 'T19:00:00Z')::timestamptz, ($2 || 'T19:20:00Z')::timestamptz) as id`,
+          [occ, day],
+        );
+      const i1 = (await enc("2026-12-04")).rows[0].id;
+      let duplicate = "";
+      await c.query("savepoint s");
+      try {
+        await enc("2026-12-04");
+      } catch (e) {
+        duplicate = (e as { code?: string }).code ?? "";
+        await c.query("rollback to savepoint s");
+      }
+      await c.query("select public.registrar_execucao($1, 'adiada')", [i1]);
+      await enc("2026-12-07");
+      const o = (await c.query("select status, planned_date::text from public.recurring_occurrences where id = $1", [occ])).rows[0];
+      const items = (await c.query("select status from public.scheduled_items where occurrence_id = $1 order by date", [occ])).rows.map((r) => r.status);
+      return { duplicate, o, items };
+    });
+    expect(res.duplicate).toBe("P0001");
+    expect(res.o).toEqual({ status: "agendada", planned_date: "2026-12-07" });
+    expect(res.items).toEqual(["adiado", "planejado"]);
   });
 });

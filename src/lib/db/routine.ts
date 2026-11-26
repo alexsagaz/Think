@@ -16,7 +16,7 @@ import {
 } from "./schemas";
 
 const BLOCK_COLUMNS =
-  "id, profile_id, title, weekdays, start_time, end_time, kind, theme, energy_level, accepts_tasks, active, notes";
+  "id, profile_id, title, weekdays, start_time, end_time, kind, theme, energy_level, accepts_tasks, active, notes, is_habit";
 
 function parseRows<T>(schema: z.ZodType<T>, rows: unknown, action: string): T[] {
   const parsed = z.array(schema).safeParse(rows ?? []);
@@ -83,6 +83,7 @@ function blockToRow(input: ValidBlockInput) {
     accepts_tasks: input.acceptsTasks,
     active: input.active,
     notes: input.notes,
+    is_habit: input.isHabit,
   };
 }
 

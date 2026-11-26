@@ -37,6 +37,7 @@ const seedBlockSchema = z
     acceptsTasks: z.boolean(),
     active: z.boolean(),
     notes: z.string().max(1000).nullable(),
+    isHabit: z.boolean(),
   })
   .refine((b) => endsAfterStart(b.start, b.end), "O fim precisa ser depois do início");
 
@@ -80,7 +81,7 @@ function block(
   end: string,
   kind: BlockKind,
   energyLevel: EnergyLevel | null,
-  extra: Partial<Pick<SeedBlock, "weekdays" | "theme" | "acceptsTasks" | "active" | "notes">> = {},
+  extra: Partial<Pick<SeedBlock, "weekdays" | "theme" | "acceptsTasks" | "active" | "notes" | "isHabit">> = {},
 ): SeedBlock {
   return {
     title,
@@ -93,15 +94,17 @@ function block(
     acceptsTasks: extra.acceptsTasks ?? false,
     active: extra.active ?? true,
     notes: extra.notes ?? null,
+    isHabit: extra.isHabit ?? false,
   };
 }
 
 // Âncoras da manhã (comuns a dias úteis e quinta)
 const astaManha = block("Alimentar Asta e tomar remédios", "06:00", "06:15", "ancora_fixa", 2);
 const cassioAsta = block("Cássio limpa o Asta", "06:30", "06:45", "referencia_visual", null);
-const paginasMatinais = block("Páginas matinais", "07:00", "07:40", "ancora_fixa", 3);
+const paginasMatinais = block("Páginas matinais", "07:00", "07:40", "ancora_fixa", 3, { isHabit: true });
 const academia = block("Academia / exercício", "08:00", "09:00", "ancora_fixa", 4, {
   notes: "Inclui 15 min brincando com o Asta ao finalizar.",
+  isHabit: true,
 });
 const banho = block("Banho e escovar os dentes", "09:00", "09:30", "ancora_fixa", 3);
 
@@ -167,6 +170,11 @@ export const ROTINA_BASE: RotinaBaseSeed = {
         blocoTematico(2, "artesanato", "Artesanato"),
         blocoTematico(3, "edicao", "Edição"),
         blocoTematico(5, "artesanato", "Artesanato"),
+        block("Casa", "11:00", "11:30", "remanejavel_dia", 3, {
+          theme: "casa",
+          acceptsTasks: true,
+          notes: "Tarefas de casa recorrentes (plantas, roupas, limpeza).",
+        }),
         ...tardeENoite,
       ],
     },
@@ -270,6 +278,7 @@ export function toSeedPayload(seed: RotinaBaseSeed = ROTINA_BASE) {
         accepts_tasks: b.acceptsTasks,
         active: b.active,
         notes: b.notes,
+        is_habit: b.isHabit,
       })),
     })),
     recurring: valid.recurring.map((r) => ({
@@ -305,6 +314,7 @@ export function seedToRoutine(seed: RotinaBaseSeed = ROTINA_BASE): Routine {
         acceptsTasks: b.acceptsTasks,
         active: b.active,
         notes: b.notes,
+        isHabit: b.isHabit,
       })),
     ),
   };

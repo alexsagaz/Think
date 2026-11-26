@@ -60,6 +60,7 @@ describe("conversão de linhas do banco", () => {
       accepts_tasks: true,
       active: true,
       notes: null,
+      is_habit: false,
     });
     expect(block).toMatchObject({ start: 570, end: 660, weekdays: [1, 5], profileId: valid.profileId });
   });

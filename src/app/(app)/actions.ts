@@ -96,6 +96,7 @@ export async function saveBlockAction(input: BlockInput, force = false): Promise
       acceptsTasks: value.acceptsTasks,
       active: value.active,
       notes: value.notes,
+      isHabit: value.isHabit,
     };
     const conflicts = conflictsForBlockChange(routine, candidate);
     if (conflicts.length > 0 && !force) return { ok: false, conflicts: toConflictViews(conflicts, routine) };

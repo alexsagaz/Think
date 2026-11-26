@@ -95,3 +95,35 @@ export function formatLongDate(date: string): string {
   const [y, m, d] = date.split("-");
   return `${Number(d)} de ${MONTHS_LONG[Number(m) - 1] ?? ""} de ${y}`;
 }
+
+export const ITEM_STATUS_LABEL = {
+  planejado: "Planejado",
+  concluido: "Feito",
+  parcial: "Parcial",
+  adiado: "Adiado",
+  cancelado: "Cancelado",
+  nao_iniciado: "Não fiz",
+} as const;
+
+export const OUTCOME_LABEL = {
+  concluida: "Feito",
+  parcial: "Parcial",
+  adiada: "Adiar",
+  nao_iniciada: "Não fiz",
+  cancelada: "Cancelar",
+} as const;
+
+export const PRIORITY_LABEL: Record<number, string> = {
+  1: "Crítica",
+  2: "Alta",
+  3: "Média",
+  4: "Baixa",
+  5: "Opcional",
+};
+
+export function formatMinutes(min: number): string {
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h}h${String(m).padStart(2, "0")}` : `${h}h`;
+}

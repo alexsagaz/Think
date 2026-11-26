@@ -23,6 +23,7 @@ export function toBlockView(block: RoutineBlock, routine: Routine): BlockView {
     acceptsTasks: block.acceptsTasks,
     active: block.active,
     notes: block.notes,
+    isHabit: block.isHabit,
   };
 }
 
