@@ -1,12 +1,18 @@
 # Rotina — aplicativo pessoal de rotina adaptativa
 
-Aplicação web pessoal para ver e ajustar uma rotina semanal com perfis (dias úteis, quinta-feira com arte-terapia, fim de semana leve). Nas próximas fases ela também vai ter fila de tarefas, motor de planejamento determinístico, IA e integrações.
+Aplicação web pessoal para ver e ajustar uma rotina semanal com perfis (dias úteis, quinta-feira com arte-terapia, fim de semana leve). Ela também organiza tarefas, projetos, ideias, compras e lembretes por áreas da vida, e tem rituais de planejamento da semana e do dia.
 
-**Estado atual: Fase 1** (fundação, modelo de dados e grade interativa). O que já existe e o que falta está em [`PROGRESS.md`](PROGRESS.md), e as decisões técnicas estão em [`docs/decisoes-arquitetura.md`](docs/decisoes-arquitetura.md).
+**Estado atual: Fase 2A.2 concluída** (redesenho: áreas, captura com triagem, projetos e rituais de planejamento). O que já existe e o que falta está em [`PROGRESS.md`](PROGRESS.md), e as decisões técnicas estão em [`docs/decisoes-arquitetura.md`](docs/decisoes-arquitetura.md).
 
 ## Como acessar (uso diário)
 
 Abra **<https://rotina-lemon-two.vercel.app>** no computador ou no celular e entre com o seu e-mail e senha. Para usar no celular como um app, adicione a página à tela inicial pelo menu do navegador.
+
+**Navegação:** Hoje · Calendário · Entrada (caixa de entrada e triagem) · Tarefas e projetos (com Ideias, Compras e Lembretes) · Rotinas (com Áreas) · Planejamento (com Comprometimento).
+
+**Captura:** use a barra do topo (ou a tecla **N**, ou o botão flutuante no celular).
+- **Entrada livre:** manda o texto para a Caixa de entrada, para triar depois.
+- **Tarefa, Projeto e Ideia:** abrem um formulário curto.
 
 ## Publicar uma nova versão (desenvolvimento)
 
@@ -36,6 +42,10 @@ Next.js 16 (App Router) · TypeScript (strict) · Tailwind CSS 4 · shadcn/ui ·
    1. `supabase/migrations/20261124000001_nucleo.sql`
    2. `supabase/migrations/20261124000002_rls.sql`
    3. `supabase/migrations/20261124000003_rotina_base.sql`
+   4. `supabase/migrations/20261126000001_fase2a.sql`
+   5. `supabase/migrations/20261127000001_casa_manha.sql`
+   6. `supabase/migrations/20261127000002_areas_captura.sql`
+   7. `supabase/migrations/20261127000003_foco_semana.sql`
 
    Quem usa a CLI do Supabase pode fazer o mesmo com `supabase link` e `supabase db push`. **Não** aplique `supabase/tests/auth-shim.sql`: ele existe só para os testes locais.
 4. **Configure a autenticação.** Em *Authentication → URL Configuration*:
@@ -77,7 +87,7 @@ Sem `TEST_DATABASE_URL`, o comando falha e explica o motivo. Ele não pula os te
 ```
 src/
   app/                  rotas (App Router)
-    (app)/              área autenticada: hoje/, calendario/, rotinas/, actions.ts
+    (app)/              área autenticada: hoje/, calendario/, entrada/, tarefas/, projetos/, rotinas/, planejamento/, comprometimento/ e server actions
     entrar/             login e cadastro
     auth/confirm/       confirmação de e-mail
   components/

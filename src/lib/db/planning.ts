@@ -93,3 +93,54 @@ export async function decideProposal(db: SupabaseClient, id: string, keys: strin
   if (error) throw toDbError("Aprovar proposta", error);
   return z.number().parse(data);
 }
+
+// ---------- Foco da semana ----------
+
+export interface WeekPlan {
+  weekStart: string;
+  focusProjectIds: string[];
+  focusAreaIds: string[];
+  note: string | null;
+  reviewedAt: string | null;
+}
+
+const weekPlanSchema = z
+  .object({
+    week_start: z.string(),
+    focus_project_ids: z.array(z.uuid()),
+    focus_area_ids: z.array(z.uuid()),
+    note: z.string().nullable(),
+    reviewed_at: z.string().nullable(),
+  })
+  .transform(
+    (r): WeekPlan => ({
+      weekStart: r.week_start,
+      focusProjectIds: r.focus_project_ids,
+      focusAreaIds: r.focus_area_ids,
+      note: r.note,
+      reviewedAt: r.reviewed_at,
+    }),
+  );
+
+export async function loadWeekPlan(db: SupabaseClient, weekStart: string): Promise<WeekPlan | null> {
+  const { data, error } = await db
+    .from("week_plans")
+    .select("week_start, focus_project_ids, focus_area_ids, note, reviewed_at")
+    .eq("week_start", weekStart)
+    .maybeSingle();
+  if (error) throw toDbError("Carregar foco da semana", error);
+  return data ? weekPlanSchema.parse(data) : null;
+}
+
+export async function saveWeekPlan(
+  db: SupabaseClient,
+  p: { weekStart: string; focusProjectIds?: string[]; focusAreaIds?: string[]; note?: string | null; reviewed?: boolean },
+): Promise<void> {
+  const row: Record<string, unknown> = { week_start: p.weekStart };
+  if (p.focusProjectIds) row.focus_project_ids = p.focusProjectIds;
+  if (p.focusAreaIds) row.focus_area_ids = p.focusAreaIds;
+  if (p.note !== undefined) row.note = p.note;
+  if (p.reviewed) row.reviewed_at = new Date().toISOString();
+  const { error } = await db.from("week_plans").upsert(row, { onConflict: "user_id,week_start" });
+  if (error) throw toDbError("Salvar foco da semana", error);
+}

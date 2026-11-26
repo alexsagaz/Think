@@ -3,7 +3,8 @@
 import { z } from "zod";
 import { runAction } from "@/lib/actions/run";
 import { loadItems, loadOccurrences } from "@/lib/db/day";
-import { createProposal, decideProposal, type ProposalPayload } from "@/lib/db/planning";
+import { createProposal, decideProposal, saveWeekPlan, type ProposalPayload } from "@/lib/db/planning";
+import { registerExecution } from "@/lib/db/day";
 import { casaAreaId, loadPreferences, loadRecurring, loadRoutine } from "@/lib/db/routine";
 import { energyAvailable } from "@/lib/scheduler/fit";
 import { generateWeekOccurrences } from "@/lib/scheduler/occurrences";
@@ -114,5 +115,51 @@ export async function decideProposalAction(input: { proposalId: string; keys: st
   return runAction(async ({ db }) => {
     const n = await decideProposal(db, parsed.data.proposalId, parsed.data.keys);
     return { ok: true, message: parsed.data.keys.length === 0 ? "Proposta rejeitada. Nada foi alterado na agenda." : `${n} tarefa(s) de casa encaixada(s).` };
+  });
+}
+
+export async function saveWeekFocusAction(input: {
+  weekStart: string;
+  focusProjectIds: string[];
+  focusAreaIds: string[];
+  note?: string | null;
+}): Promise<ActionResult> {
+  const parsed = z
+    .object({
+      weekStart: dateSchema,
+      focusProjectIds: z.array(z.uuid()).max(10),
+      focusAreaIds: z.array(z.uuid()).max(20),
+      note: z.string().trim().max(1000).nullable().optional(),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Dados inválidos." };
+  return runAction(async ({ db }) => {
+    await saveWeekPlan(db, { ...parsed.data, note: parsed.data.note || null });
+    return { ok: true, message: "Foco da semana salvo." };
+  });
+}
+
+export async function markWeekReviewedAction(input: { weekStart: string }): Promise<ActionResult> {
+  const parsed = z.object({ weekStart: dateSchema }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Semana inválida." };
+  return runAction(async ({ db }) => {
+    await saveWeekPlan(db, { weekStart: parsed.data.weekStart, reviewed: true });
+    return { ok: true, message: "Revisão concluída." };
+  });
+}
+
+/** Encerrar o dia: o que ficou planejado e sem registro volta para a fila (adiado). */
+export async function closeDayAction(input: { date: string }): Promise<ActionResult> {
+  const parsed = z.object({ date: dateSchema }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Data inválida." };
+  return runAction(async ({ db, timezone }) => {
+    const items = (await loadItems(db, parsed.data.date, parsed.data.date, timezone)).filter(
+      (i) => i.status === "planejado" && (i.source === "tarefa" || i.source === "recorrencia"),
+    );
+    for (const i of items) await registerExecution(db, { itemId: i.id, outcome: "adiada", actualMin: null, notes: "Encerrar o dia" });
+    return {
+      ok: true,
+      message: items.length ? `${items.length} ${items.length === 1 ? "item voltou" : "itens voltaram"} para a fila. Bom descanso.` : "Dia encerrado. Bom descanso.",
+    };
   });
 }

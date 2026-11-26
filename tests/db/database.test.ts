@@ -85,7 +85,7 @@ afterAll(async () => {
 });
 
 describe("migrations", () => {
-  it("criam as 17 tabelas com RLS ativo", async () => {
+  it("criam as 18 tabelas com RLS ativo", async () => {
     const { rows } = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select c.relname, c.relrowsecurity
          from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -109,6 +109,7 @@ describe("migrations", () => {
       "task_sessions",
       "tasks",
       "user_preferences",
+      "week_plans",
     ]);
     expect(rows.every((r) => r.relrowsecurity)).toBe(true);
   });
@@ -679,5 +680,15 @@ describe("áreas, captura e triagem", () => {
       { title: "Estudos", name: "Estudos" },
     ]);
     expect(task).toBe("Artesanato");
+  });
+});
+
+describe("foco da semana", () => {
+  it("um plano por semana (segunda-feira) e por usuária, com RLS", async () => {
+    await asUser(USER_A, (c) => c.query("insert into public.week_plans (week_start, note) values ('2026-11-30', 'foco no You Bloom')"), { commit: true });
+    await expectSqlError("23514", () => asUser(USER_A, (c) => c.query("insert into public.week_plans (week_start) values ('2026-12-01')")));
+    await expectSqlError("23505", () => asUser(USER_A, (c) => c.query("insert into public.week_plans (week_start) values ('2026-11-30')")));
+    const seen = await asUser(USER_B, async (c) => (await c.query("select count(*)::int n from public.week_plans")).rows[0].n);
+    expect(seen).toBe(0);
   });
 });

@@ -29,7 +29,7 @@
 - **Fila de tarefas:** tema, projeto, prioridade, energia, duração, prazo e divisibilidade. Filtros, "a completar", e concluir, editar ou excluir.
 - **Captura rápida** em qualquer tela: botão "Capturar", botão flutuante no celular e tecla N.
 - **Atividade do bloco por data:** atividade livre, até 4 passos e tarefas da fila encaixadas, com sugestões compatíveis (tema, energia e tempo livre). Os estados "vago" e "especificado" aparecem no Hoje e no Calendário.
-- **Bloco Casa** (11:00–11:30, dias úteis) e **Planejar semana** com proposta e aprovação total ou parcial.
+- **Bloco Casa** (11:00–11:30, dias úteis; movido para a manhã na 2A.2) e **Planejar semana** com proposta e aprovação total ou parcial.
   - Mostra o que fica "sem horário" e o motivo.
   - Dá para encaixar à mão em qualquer horário livre.
   - As plantas respeitam o intervalo.
@@ -46,10 +46,27 @@
 - **Tempo de casa:** os blocos Casa somam 120 min por semana, e a casa pede cerca de 210 min. Avaliar no uso se vale criar mais blocos Casa.
 - **Provedor de e-mail** (Fase 4) e **região do banco** (avaliar São Paulo).
 
-## Fase 2A.2 — Redesenho (em andamento, 27/11/2026)
-- **Entrega 1:** estética de caderno, Rotinas novas e blocos Casa pela manhã.
-- **Entrega 2:** áreas, captura com triagem, projetos, ideias, compras e lembretes.
-- **Entrega 3:** rituais de planejamento.
+## Fase 2A.2 — Redesenho ✅ (26/11/2026, no ar)
+
+**Concluído**
+- **Entrega 1, estética "caderno de ateliê":** papel quente, títulos com serifa (Newsreader) e cor da área só em ponto ou fio lateral. As Rotinas viraram uma linha do tempo por perfil, dividida em manhã, tarde e noite.
+- **Bloco Casa de manhã:** 07:40–08:00 nos dias úteis e 09:30–11:00 no sábado e no domingo. O bloco das 11:00 saiu.
+- **Entrega 2:**
+  - **Áreas** como etiquetas editáveis, que substituem os temas. "Conteúdo" e "Edição" viraram "Criação de conteúdo".
+  - **Captura em 4 modos:** entrada livre, tarefa, projeto e ideia.
+  - **Caixa de entrada** com triagem por perguntas fixas.
+  - **Páginas próprias** para projetos (status, objetivo, passos e notas), ideias, compras e lembretes. Os lembretes aparecem no Hoje.
+- **Entrega 3:**
+  - **Planejamento** em 4 passos: revisar, foco da semana, distribuir com a carga de cada dia, e Casa.
+  - **"Plano do dia"** no Hoje, com aviso quando o dia passa da capacidade.
+  - **"Encerrar o dia"**, que manda o que ficou de volta para a fila.
+- **Testes:** 78 unitários e 32 de banco. O teste completo no endereço público passou, sem erros no console e sem transbordar em 320 e 390 px.
+- **Produção:** migrations aplicadas (18 tabelas). Os 51 blocos da usuária ficaram intactos, as contas de teste foram apagadas e os cadastros fechados.
+
+**Pendências reais**
+- **Usar 1 ou 2 semanas** antes de decidir a 2B (encaixe automático) e a IA na triagem (Fase 3, precisa de chave de API).
+- **Lembretes:** avisos no celular só chegam com o PWA (Fase 4).
+- **Provedor de e-mail** (Fase 4) e **região do banco** (avaliar São Paulo).
 
 **Decisões:** 45 a 50 em `docs/decisoes-arquitetura.md`.
 

@@ -3,6 +3,7 @@ import type { BlockPlanView, DayPlanView, ItemView, TaskView, UnplacedView } fro
 import { areaViewOf, toBlockView } from "@/lib/calendar/views";
 import type { Project } from "@/lib/db/schemas";
 import { buildDayPlan } from "@/lib/scheduler/day-plan";
+import { dayLoad } from "@/lib/scheduler/load";
 import type { ProjectedDay } from "@/lib/scheduler/projection";
 import { addDays } from "@/lib/scheduler/time";
 import type { Area, DayItem, Occurrence, RecurringActivity, Routine, Task } from "@/lib/scheduler/types";
@@ -64,7 +65,14 @@ export function toDayPlanView(
     freeMinutes: b.freeMinutes,
     specStatus: b.specStatus,
   }));
-  return { date: day.date, blocks, loose: plan.looseItems.map(toItemView), unplaced };
+  const load = dayLoad(plan);
+  return {
+    date: day.date,
+    blocks,
+    loose: plan.looseItems.map(toItemView),
+    unplaced,
+    load: { plannedMin: load.plannedMin, capacityMin: load.capacityMin, freeMin: load.freeMin, over: load.over },
+  };
 }
 
 /** Pendências de casa visíveis num dia: do próprio dia e de até 6 dias antes. */

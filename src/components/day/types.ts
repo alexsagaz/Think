@@ -40,6 +40,7 @@ export interface DayPlanView {
   blocks: BlockPlanView[];
   loose: ItemView[];
   unplaced: UnplacedView[];
+  load: { plannedMin: number; capacityMin: number; freeMin: number; over: boolean };
 }
 
 export interface TaskView extends Task {

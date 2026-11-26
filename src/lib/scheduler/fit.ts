@@ -10,8 +10,8 @@ export function energyAvailable(curve: readonly EnergyBand[], start: number, end
 export type FitIssue = "incompleta" | "tema" | "energia" | "tempo";
 
 export const FIT_ISSUE_LABEL: Record<FitIssue, string> = {
-  incompleta: "faltam área, energia ou duração",
-  tema: "área diferente da do bloco",
+  incompleta: "ainda não tem área, energia ou duração definidas",
+  tema: "é de uma área diferente da do bloco",
   energia: "pede mais energia do que esse horário costuma ter",
   tempo: "não cabe no tempo livre do bloco",
 };

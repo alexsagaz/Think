@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AutoRefresh } from "@/components/app/auto-refresh";
+import { DayRitual } from "@/components/day/day-ritual";
 import { DayTimeline } from "@/components/day/day-timeline";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAppContext } from "@/lib/app-context";
@@ -85,6 +86,14 @@ export default async function HojePage() {
           </CardContent>
         </Card>
       </div>
+
+      {plan && (
+        <DayRitual
+          plan={plan}
+          reminders={reminders.filter((r) => r.remindOn === now.date).length}
+          vagos={plan.blocks.filter((b) => b.specStatus === "vago" && b.block.end > now.minutes).length}
+        />
+      )}
 
       {reminders.length > 0 && (
         <section aria-labelledby="lembretes" className="grid grid-cols-[minmax(0,1fr)] gap-1">
