@@ -70,8 +70,29 @@
 
 **Decisões:** 45 a 50 em `docs/decisoes-arquitetura.md`.
 
-## Próximas fases
-- Fase 2 — Fila de pendências, especificação prévia e motor de planejamento.
-- Fase 3 — IA (Claude + Gemini) e imprevistos.
-- Fase 4 — Google Calendar, ponte Toki, e-mail e PWA.
-- Fase 5 — Comprometimento e relatórios.
+## Personal OS — Etapa 1A (em andamento, 29/11/2026)
+
+**Objetivo:** usar o app de verdade a partir de segunda-feira (30/11/2026), mais rápido, com os dados reais e com a aba Execução.
+
+**Feito**
+- Diagnóstico da lentidão pelo código (detalhes nas decisões 53).
+- Planilha de levantamento no Google Drive da usuária: uma aba por área, com gatilhos de memória.
+- Decisões 51 a 60 registradas (roteiro, performance, Pomodoro, importação, navegação, região, energia 5, segundo cérebro e direção visual).
+
+**Em andamento**
+- Correções de performance (resposta imediata, menos consultas, telas de carregamento).
+- Aba Execução (Pomodoro 45/15).
+- Energia 5 em 08:00–09:30.
+
+**Aguardando a usuária**
+- Preencher a planilha (a importação acontece quando ela avisar).
+- Definir a paleta e confirmar o que "humor" significa nas referências.
+- Para a 1D: chaves da API (Anthropic ou Gemini) e projeto no Google Cloud.
+
+## Próximas etapas
+- **1B** — navegação de 8 áreas, Dashboard, `Ctrl/Cmd+K`, 7 perfis de rotina e redesenho visual.
+- **1C** — encaixe automático de todas as tarefas e recorrências na grade.
+- **1D** — IA e Google Calendar.
+- **Etapa 2** — projetos completos, Criar (editorial e estudos) e Vida (compromissos, casa, Asta e finanças).
+- **Etapa 3** — Conhecimento, IA contextual completa e revisões periódicas.
+- **Etapa 4** — inventário de materiais e PWA.

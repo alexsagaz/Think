@@ -150,7 +150,46 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
 49. **Captura em quatro modos** (entrada livre, tarefa, projeto e ideia), com **triagem por perguntas fixas** na Caixa de entrada. A sugestão por IA fica para a Fase 3.
 50. **Rituais de planejamento** (Entrega 3): semana em 4 passos, dia com aviso de excesso e encerramento opcional.
 
-## Lacunas abertas (decidir no início da Fase 2)
+## Personal OS — Etapa 1A (29/11/2026)
+
+51. **Evolução para Personal OS.** O app deixa de ser só "rotina adaptativa" e vira um hub que conecta rotina, projetos, tarefas, execução, conteúdo, estudos, vida e (depois) conhecimento. Objetivo de longo prazo: substituir o Notion com algo mais leve e orientado à execução.
+52. **Roteiro em etapas** (aprovado pela usuária). Substitui as antigas Fases 2B a 5:
+    - **1A — Pronto para segunda (30/11):** performance, aba Execução (Pomodoro 45/15) e importação dos dados reais.
+    - **1B — Semana 1, em uso:** navegação de 8 áreas, Dashboard com Painel de Contexto, `Ctrl/Cmd+K` e busca global, 7 perfis de rotina e redesenho visual.
+    - **1C — Encaixe automático** de todas as tarefas e recorrências em horários livres, sem invadir o descanso (era a antiga 2B).
+    - **1D — Integrações:** IA (captura, imprevistos, perguntas) e Google Calendar. Dependem de chaves e de um projeto no Google Cloud, que a usuária ainda não tem.
+    - **Etapa 2:** projetos completos, Criar (editorial e estudos) e Vida (compromissos, casa, Asta, finanças).
+    - **Etapa 3:** Conhecimento (segundo cérebro), IA contextual completa e revisões periódicas.
+    - **Etapa 4:** inventário de materiais e polimento do PWA.
+53. **Regras de performance** (valem para todas as telas daqui em diante):
+    - **Resposta imediata:** toda ação muda a tela na hora (estado otimista) e o servidor confirma depois. Se falhar, a tela desfaz e avisa.
+    - **"Aguardando" por item**, nunca da lista inteira.
+    - **Nenhuma gravação ao abrir uma página** (a única exceção é a manutenção diária da fila, que roda no máximo uma vez por dia, com trava no banco).
+    - **No máximo 2 rodadas de consultas** em sequência por página.
+    - **Sessão conferida no próprio servidor** (`getClaims()`, com a chave ES256 do projeto). O proxy já valida a sessão a cada navegação.
+    - **Rotina-base gravada só quando estiver vazia**, e não em toda requisição.
+    - **Tela de carregamento (`loading.tsx`) em toda rota**, para a troca de aba responder na hora.
+    - **O "agora" do Hoje é calculado no navegador**: sem recarregar dados a cada minuto.
+54. **Execução (Pomodoro).**
+    - Padrão 45 min de foco e 15 de pausa, vindos de `user_preferences` (editáveis por sessão).
+    - A sessão é gravada em `task_sessions` **ao iniciar** (`ended_at` vazio). Assim ela sobrevive a recarregar a página e a trocar de aparelho. O tempo restante é calculado a partir do horário de início, sem acumular atraso.
+    - Interrupções e anotações ficam na própria sessão.
+    - Ao encerrar, `registrar_sessao_foco` fecha a sessão e, se a usuária escolher, conclui a tarefa, numa transação.
+    - O progresso do projeto é calculado (tarefas concluídas e minutos registrados), não armazenado.
+    - Subpassos da tarefa: `tasks.steps`, até 12.
+55. **Importação dos dados reais.** A usuária preenche uma planilha no Google Drive, com uma aba por área e gatilhos de memória. Os dados são consolidados, validados com zod e mostrados como prévia antes de gravar. O arquivo com os dados pessoais fica **fora do Git**; só o validador fica versionado.
+56. **Navegação de 8 áreas** (1B): cada área só aparece quando tiver função real (mantém a decisão 26). O banco de ideias vira o passo 1 de **Criar**; **Conhecimento** entra na Etapa 3.
+57. **Região:** banco e funções continuam nos EUA (`us-west-2` e `pdx1`) até medir o efeito das correções. Mudar para São Paulo exige criar um novo projeto no Supabase e migrar os dados.
+58. **Energia 5:** a faixa **08:00–09:30** passa a ter energia 5 (decisão da usuária). Fecha a lacuna aberta na Fase 1.
+59. **Segundo cérebro:** módulo próprio, em Markdown, dentro do app (a usuária não usa o Obsidian hoje). Exportação `.md` prevista. Decisão para a Etapa 3.
+60. **Direção visual (referências de 29/11/2026, aplicação na 1B):**
+    - cantos arredondados, blocos por categoria e painel de navegação lateral;
+    - ilustrações e elementos fofos (sem aparência de imagem gerada por IA);
+    - gráficos leves;
+    - a paleta **não** vem das referências e ainda será definida.
+
+## Lacunas abertas
 
 - ~~Tarefas domésticas sem bloco de tema `casa`~~: resolvido na decisão 36.
-- **Energia 5 ("muito alta") sem horário.** Nenhuma faixa da curva tem energia 5, então tarefas com essa exigência nunca encaixariam. Opções: elevar alguma faixa (ex.: 09:30–11:00) ou limitar a energia exigida a 4.
+- ~~Energia 5 sem horário~~: resolvido na decisão 58.
+- **"Humor" nas referências visuais:** confirmar se significa tom divertido ou registro de humor. Um registro de humor esbarra na regra de neutralidade do `CLAUDE.md` e precisa de decisão explícita.
