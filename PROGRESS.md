@@ -75,14 +75,29 @@
 **Objetivo:** usar o app de verdade a partir de segunda-feira (30/11/2026), mais rápido, com os dados reais e com a aba Execução.
 
 **Feito**
-- Diagnóstico da lentidão pelo código (detalhes nas decisões 53).
-- Planilha de levantamento no Google Drive da usuária: uma aba por área, com gatilhos de memória.
-- Decisões 51 a 60 registradas (roteiro, performance, Pomodoro, importação, navegação, região, energia 5, segundo cérebro e direção visual).
+- **Planilha de levantamento** no Google Drive da usuária: uma aba por área, com gatilhos de memória.
+- **Decisões 51 a 60** registradas (roteiro, performance, Pomodoro, importação, navegação, região, energia 5, segundo cérebro e direção visual).
+- **Performance** (decisão 53):
+  - a sessão é conferida no servidor sem ir ao Supabase (`getClaims`), e o contexto da página não faz consultas;
+  - cada página faz **uma rodada** de consultas em paralelo (antes: até 6 em sequência);
+  - a rotina-base só é gravada se estiver vazia, e a manutenção da fila roda uma vez por dia;
+  - as ações usam `refresh()` (só a tela atual), no lugar de invalidar o app inteiro;
+  - **resposta imediata** em: registro de execução, concluir/voltar/excluir tarefa, lembretes, compras, ideias, ativar bloco, arrastar bloco e captura;
+  - tela de carregamento nas rotas, sinal de carregando no menu e relógio do "agora" no navegador;
+  - registro de tempo `[perf]` nos logs da Vercel para medir em produção.
+- **Aba Execução** (decisão 54): escolha da tarefa (agenda de hoje e fila, com projeto e sessões), timer 45/15 editável, pausa automática, som suave opcional, subpassos, interrupções, anotações, encerrar com ou sem concluir, descartar, progresso do projeto e sessões do dia.
+- **Energia 5** em 08:00–09:30 (decisão 58).
+- **Testes:** 98 unitários e 38 de banco. A tela Execução foi conferida numa prévia local, com dados de exemplo:
+  - não transborda em 320 e 390 px;
+  - ao iniciar, a tela muda em ~70 ms mesmo com o servidor atrasado em 2 s;
+  - se o servidor recusar, a tela volta sozinha ao estado anterior.
 
-**Em andamento**
-- Correções de performance (resposta imediata, menos consultas, telas de carregamento).
-- Aba Execução (Pomodoro 45/15).
-- Energia 5 em 08:00–09:30.
+**Limitação da medição**
+- Não houve medição de tempo em produção antes das mudanças. A criação de uma conta de teste com a chave de administrador foi bloqueada pelo ambiente de desenvolvimento.
+- **Medida estrutural:**
+  - um clique no Hoje fazia ~9 consultas em sequência;
+  - agora faz 2 rodadas: a ação e uma rodada de recarga em paralelo.
+- Os tempos reais vêm dos logs `[perf]` assim que o app for usado.
 
 **Aguardando a usuária**
 - Preencher a planilha (a importação acontece quando ela avisar).

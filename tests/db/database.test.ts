@@ -692,3 +692,110 @@ describe("foco da semana", () => {
     expect(seen).toBe(0);
   });
 });
+
+describe("Etapa 1A — manutenção diária e Execução", () => {
+  const q = async <T = Record<string, unknown>>(c: pg.Client, sql: string, params: unknown[] = []) =>
+    (await c.query(sql, params)).rows as T[];
+  const one = async <T = Record<string, unknown>>(c: pg.Client, sql: string, params: unknown[] = []) => (await q<T>(c, sql, params))[0]!;
+
+  async function task(c: pg.Client, title: string, status = "na_fila") {
+    return (await one<{ id: string }>(c, "insert into public.tasks (title, status) values ($1, $2) returning id", [title, status])).id;
+  }
+
+  it("manutenção diária devolve tarefas vencidas só uma vez por dia", async () => {
+    await asUser(USER_A, async (c) => {
+      const id = await task(c, "Tarefa vencida", "agendada");
+      expect((await one<{ n: number }>(c, "select public.manutencao_diaria('2026-11-30') n")).n).toBe(1);
+      expect((await one<{ status: string }>(c, "select status from public.tasks where id = $1", [id])).status).toBe("na_fila");
+      // No mesmo dia, não roda de novo (mesmo que exista outra tarefa vencida).
+      await task(c, "Outra vencida", "agendada");
+      expect((await one<{ n: number }>(c, "select public.manutencao_diaria('2026-11-30') n")).n).toBe(0);
+      // No dia seguinte, roda.
+      expect((await one<{ n: number }>(c, "select public.manutencao_diaria('2026-12-01') n")).n).toBe(1);
+    });
+  });
+
+  it("subpassos: no máximo 12", async () => {
+    const steps = JSON.stringify(Array.from({ length: 13 }, (_, i) => ({ text: `passo ${i}`, done: false })));
+    await expectSqlError("23514", () => asUser(USER_A, (c) => c.query("insert into public.tasks (title, steps) values ('x', $1::jsonb)", [steps])));
+  });
+
+  it("iniciar foco: uma sessão aberta por vez, duração válida e só tarefas próprias", async () => {
+    await asUser(USER_A, async (c) => {
+      const id = await task(c, "Editar reel do bordado");
+      const s = (await one<{ s: string }>(c, "select public.iniciar_sessao_foco($1, 45) s", [id])).s;
+      const row = await one<{ ended_at: string | null; planned_min: number }>(c, "select ended_at, planned_min from public.task_sessions where id = $1", [s]);
+      expect(row).toEqual({ ended_at: null, planned_min: 45 });
+      await expect(c.query("select public.iniciar_sessao_foco($1, 45)", [id])).rejects.toMatchObject({ code: "P0001", message: "Já existe uma sessão em andamento." });
+    });
+    await asUser(USER_A, async (c) => {
+      const id = await task(c, "Outra");
+      await expect(c.query("select public.iniciar_sessao_foco($1, 0)", [id])).rejects.toMatchObject({ code: "P0001" });
+    });
+    const idA = await asUser(USER_A, (c) => task(c, "Só da A"), { commit: true });
+    await expectSqlError("P0001", () => asUser(USER_B, (c) => c.query("select public.iniciar_sessao_foco($1, 45)", [idA])));
+  });
+
+  it("encerrar foco limita os minutos ao planejado e, se pedido, conclui a tarefa e os encaixes", async () => {
+    await asUser(USER_A, async (c) => {
+      const id = await task(c, "Bordar flor", "agendada");
+      const bloco = (await one<{ id: string }>(c, "select id from public.routine_blocks where accepts_tasks limit 1")).id;
+      await c.query(
+        `insert into public.scheduled_items (date, start_at, end_at, source, routine_block_id, task_id, title, kind, status)
+         values ('2026-12-02', '2026-12-02T12:00:00Z', '2026-12-02T13:00:00Z', 'tarefa', $1, $2, 'Bordar flor', 'remanejavel_dia', 'planejado')`,
+        [bloco, id],
+      );
+      // Sessão "esquecida" aberta há 70 minutos, planejada para 45.
+      const s = (
+        await one<{ id: string }>(
+          c,
+          "insert into public.task_sessions (task_id, started_at, planned_min) values ($1, now() - interval '70 minutes', 45) returning id",
+          [id],
+        )
+      ).id;
+      await c.query("select public.registrar_interrupcao($1, 'Asta pediu atenção')", [s]);
+      expect((await one<{ m: number }>(c, "select public.registrar_sessao_foco($1, 'parei no miolo', true) m", [s])).m).toBe(45);
+      const sess = await one<{ minutes: number; notes: string; n: number; dur: number }>(
+        c,
+        "select minutes, notes, jsonb_array_length(interruptions) n, extract(epoch from ended_at - started_at)::int / 60 dur from public.task_sessions where id = $1",
+        [s],
+      );
+      expect(sess).toEqual({ minutes: 45, notes: "parei no miolo", n: 1, dur: 45 });
+      expect((await one<{ status: string }>(c, "select status from public.tasks where id = $1", [id])).status).toBe("concluida");
+      expect((await one<{ status: string }>(c, "select status from public.scheduled_items where task_id = $1", [id])).status).toBe("concluido");
+      expect((await one<{ outcome: string; actual_min: number }>(c, "select outcome, actual_min from public.execution_records where task_id = $1", [id]))).toEqual({
+        outcome: "concluida",
+        actual_min: 45,
+      });
+      // Não encerra duas vezes nem aceita interrupção depois de encerrada.
+      await expect(c.query("select public.registrar_sessao_foco($1, null, false)", [s])).rejects.toMatchObject({ code: "P0001" });
+    });
+  });
+
+  it("encerrar sem concluir mantém a tarefa na fila e conta os minutos reais", async () => {
+    await asUser(USER_A, async (c) => {
+      const id = await task(c, "Estudar Figma");
+      const s = (
+        await one<{ id: string }>(c, "insert into public.task_sessions (task_id, started_at, planned_min) values ($1, now() - interval '20 minutes 30 seconds', 45) returning id", [id])
+      ).id;
+      expect((await one<{ m: number }>(c, "select public.registrar_sessao_foco($1, '', false) m", [s])).m).toBe(20);
+      expect((await one<{ status: string }>(c, "select status from public.tasks where id = $1", [id])).status).toBe("na_fila");
+      expect((await one<{ notes: string | null }>(c, "select notes from public.task_sessions where id = $1", [s])).notes).toBeNull();
+    });
+  });
+
+  it("outra usuária não encerra, não anota nem vê a sessão alheia", async () => {
+    const s = await asUser(
+      USER_A,
+      async (c) => {
+        const id = await task(c, "Sessão da A");
+        return (await one<{ s: string }>(c, "select public.iniciar_sessao_foco($1, 45) s", [id])).s;
+      },
+      { commit: true },
+    );
+    await expectSqlError("P0001", () => asUser(USER_B, (c) => c.query("select public.registrar_sessao_foco($1, null, true)", [s])));
+    await expectSqlError("P0001", () => asUser(USER_B, (c) => c.query("select public.registrar_interrupcao($1, 'oi')", [s])));
+    const seen = await asUser(USER_B, async (c) => (await one<{ n: number }>(c, "select count(*)::int n from public.task_sessions where id = $1", [s])).n);
+    expect(seen).toBe(0);
+  });
+});
