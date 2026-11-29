@@ -1,8 +1,8 @@
 "use client";
 
 import { Archive, FolderPlus, ListTodo, Plus } from "lucide-react";
-import { useState, useTransition } from "react";
-import { toast } from "sonner";
+import { useState } from "react";
+import { useOptimisticList } from "@/lib/client/use-optimistic-list";
 import { setIdeaStatusAction } from "@/app/(app)/capture-actions";
 import { AreaTag } from "@/components/areas/area-ui";
 import type { AreaView } from "@/components/calendar/types";
@@ -13,19 +13,15 @@ import { Button } from "@/components/ui/button";
 import type { Idea } from "@/lib/db/capture";
 import type { Project } from "@/lib/db/schemas";
 
-export function IdeaList({ ideas, areas, projects }: { ideas: Idea[]; areas: AreaView[]; projects: Project[] }) {
+export function IdeaList({ ideas: serverIdeas, areas, projects }: { ideas: Idea[]; areas: AreaView[]; projects: Project[] }) {
   const [adding, setAdding] = useState(false);
   const [converting, setConverting] = useState<{ idea: Idea; to: "tarefa" | "projeto" } | null>(null);
   const [filter, setFilter] = useState("todas");
-  const [pending, start] = useTransition();
+  // Arquivar e converter respondem na hora (decisão 53).
+  const { items: ideas, isPending, mutate } = useOptimisticList(serverIdeas);
 
   const mark = (id: string, status: "virou_tarefa" | "virou_projeto" | "arquivada") =>
-    start(async () => {
-      const r = await setIdeaStatusAction({ id, status });
-      if (r.ok) {
-        if (status === "arquivada") toast.success(r.message ?? "Arquivada.");
-      } else toast.error(r.error ?? "Não foi possível atualizar.");
-    });
+    mutate({ id, remove: true }, () => setIdeaStatusAction({ id, status }), status === "arquivada" ? "Arquivada." : undefined);
 
   const shown = ideas.filter((i) => filter === "todas" || i.areaId === filter);
   const areaOf = (id: string | null) => areas.find((a) => a.id === id) ?? null;
@@ -67,7 +63,7 @@ export function IdeaList({ ideas, areas, projects }: { ideas: Idea[]; areas: Are
                 <Button size="icon-sm" variant="ghost" title="Virar projeto" aria-label={`Transformar ${i.title} em projeto`} onClick={() => setConverting({ idea: i, to: "projeto" })}>
                   <FolderPlus />
                 </Button>
-                <Button size="icon-sm" variant="ghost" title="Arquivar" aria-label={`Arquivar ${i.title}`} disabled={pending} onClick={() => mark(i.id, "arquivada")}>
+                <Button size="icon-sm" variant="ghost" title="Arquivar" aria-label={`Arquivar ${i.title}`} disabled={isPending(i.id)} onClick={() => mark(i.id, "arquivada")}>
                   <Archive />
                 </Button>
               </span>

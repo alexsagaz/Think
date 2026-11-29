@@ -148,8 +148,10 @@ export const ROTINA_BASE: RotinaBaseSeed = {
     // estruturado para estudos, noite muito baixa.
     energyCurve: [
       { start: "00:00", end: "06:00", level: 1 },
-      { start: "06:00", end: "09:00", level: 3 },
-      { start: "09:00", end: "12:00", level: 4 },
+      { start: "06:00", end: "08:00", level: 3 },
+      // Energia 5 (decisão 58).
+      { start: "08:00", end: "09:30", level: 5 },
+      { start: "09:30", end: "12:00", level: 4 },
       { start: "12:00", end: "15:00", level: 3 },
       { start: "15:00", end: "17:00", level: 2 },
       { start: "17:00", end: "19:30", level: 4 },

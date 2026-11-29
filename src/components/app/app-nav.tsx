@@ -1,7 +1,7 @@
 "use client";
 
-import { CalendarDays, ClipboardList, Inbox, LayoutList, Sparkles, Sun } from "lucide-react";
-import Link from "next/link";
+import { CalendarDays, ClipboardList, Inbox, LayoutList, Sparkles, Sun, Timer } from "lucide-react";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/calendario", label: "Calendário", short: "Agenda", icon: CalendarDays, also: [] },
   { href: "/entrada", label: "Entrada", short: "Entrada", icon: Inbox, also: [] },
   { href: "/tarefas", label: "Tarefas e projetos", short: "Tarefas", icon: ClipboardList, also: ["/projetos"] },
+  { href: "/execucao", label: "Execução", short: "Foco", icon: Timer, also: [] },
   { href: "/rotinas", label: "Rotinas", short: "Rotinas", icon: LayoutList, also: [] },
   { href: "/planejamento", label: "Planejamento", short: "Planejar", icon: Sparkles, also: ["/comprometimento"] },
 ];
@@ -20,6 +21,12 @@ function useActive() {
     const link = LINKS.find((l) => l.href === href);
     return [href, ...(link?.also ?? [])].some((h) => pathname === h || pathname.startsWith(`${h}/`));
   };
+}
+
+/** Sinal discreto de "carregando" no link clicado, até a tela nova aparecer (decisão 53). */
+function LinkPending() {
+  const { pending } = useLinkStatus();
+  return <span aria-hidden className={cn("size-1.5 rounded-full bg-current transition-opacity", pending ? "animate-pulse opacity-70" : "opacity-0")} />;
 }
 
 function Count({ n }: { n: number }) {
@@ -45,6 +52,7 @@ export function AppNav({ inboxCount = 0 }: { inboxCount?: number }) {
           <Icon className="size-4" aria-hidden />
           {label}
           {href === "/entrada" && <Count n={inboxCount} />}
+          <LinkPending />
         </Link>
       ))}
     </nav>
@@ -57,7 +65,7 @@ export function BottomNav({ inboxCount = 0 }: { inboxCount?: number }) {
   return (
     <nav
       aria-label="Principal"
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-7 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
       {LINKS.map(({ href, short, icon: Icon }) => (
         <Link
@@ -75,7 +83,10 @@ export function BottomNav({ inboxCount = 0 }: { inboxCount?: number }) {
               <span className="absolute -top-1 -right-2 rounded-full bg-ink px-1 text-[9px] leading-3.5 text-paper tabular-nums">{inboxCount}</span>
             )}
           </span>
-          {short}
+          <span className="flex items-center gap-0.5">
+            {short}
+            <LinkPending />
+          </span>
         </Link>
       ))}
     </nav>

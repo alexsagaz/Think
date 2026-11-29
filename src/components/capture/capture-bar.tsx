@@ -28,7 +28,7 @@ export function CaptureBar({ areas, projects }: { areas: AreaView[]; projects: P
   const [text, setText] = useState("");
   const [mode, setMode] = useState<Mode>(null);
   const [sheet, setSheet] = useState(false);
-  const [pending, start] = useTransition();
+  const [, start] = useTransition();
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -52,10 +52,11 @@ export function CaptureBar({ areas, projects }: { areas: AreaView[]; projects: P
     // Limpa na hora (o que for digitado em seguida não é apagado); devolve o texto se falhar.
     setText("");
     setSheet(false);
+    // Confirma na hora (decisão 53); se o servidor falhar, avisa e devolve o texto.
+    toast.success("Guardado na Caixa de entrada.");
     start(async () => {
       const r = await addInboxAction({ text: t });
-      if (r.ok) toast.success(r.message ?? "Guardado.");
-      else {
+      if (!r.ok) {
         setText((cur) => (cur ? cur : t));
         toast.error(r.error ?? "Não foi possível guardar.");
       }
@@ -76,7 +77,7 @@ export function CaptureBar({ areas, projects }: { areas: AreaView[]; projects: P
 
   const buttons = (
     <div className="flex flex-wrap gap-1">
-      <Button type="button" size="sm" onClick={free} disabled={pending} title="Guardar na Caixa de entrada (Enter)">
+      <Button type="button" size="sm" onClick={free} title="Guardar na Caixa de entrada (Enter)">
         <Inbox /> Entrada livre
       </Button>
       <Button type="button" size="sm" variant="outline" onClick={() => open("tarefa")}>

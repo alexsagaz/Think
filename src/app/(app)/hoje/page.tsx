@@ -3,42 +3,42 @@ import Link from "next/link";
 import { AutoRefresh } from "@/components/app/auto-refresh";
 import { DayRitual } from "@/components/day/day-ritual";
 import { DayTimeline } from "@/components/day/day-timeline";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { NowCards, NowClock } from "@/components/day/now-cards";
 import { getAppContext } from "@/lib/app-context";
-import { loadPendingPast, returnOverdueTasks } from "@/lib/db/day";
+import { dailyMaintenance, loadPendingPast } from "@/lib/db/day";
 import { loadPreferences, loadRoutine } from "@/lib/db/routine";
 import { listTasks } from "@/lib/db/tasks";
 import { listReminders } from "@/lib/db/capture";
 import { ReminderRow } from "@/components/lists/reminder-list";
 import { suggestTasks } from "@/lib/scheduler/fit";
-import { loadDayPlans } from "@/lib/day/load";
+import { buildDayPlans, fetchDayData } from "@/lib/day/load";
 import { toItemView } from "@/lib/day/views";
-import { formatLongDate, KIND_LABEL, WEEKDAY_LONG } from "@/lib/labels";
-import { currentAndNext, projectDay, type ProjectedBlock } from "@/lib/scheduler/projection";
+import { formatLongDate, WEEKDAY_LONG } from "@/lib/labels";
+import { projectDay } from "@/lib/scheduler/projection";
 import { addDays, formatHHMM, nowInTimezone } from "@/lib/scheduler/time";
+import { timed } from "@/lib/perf/timing";
 
 export const metadata: Metadata = { title: "Hoje" };
-
-function range(item: ProjectedBlock) {
-  return `${formatHHMM(item.block.start)}–${formatHHMM(item.block.end)}`;
-}
 
 export default async function HojePage() {
   const ctx = await getAppContext();
   if (ctx.status !== "ok") return null;
 
   const now = nowInTimezone(ctx.timezone);
-  await returnOverdueTasks(ctx.db, now.date);
-  const routine = await loadRoutine(ctx.db);
+  // Uma rodada de consultas em paralelo (decisão 53). Só a fila espera a
+  // manutenção diária, porque ela pode devolver tarefas para a fila.
+  const [routine, dayData, pending, queue, prefs, reminders] = await timed("hoje", () =>
+    Promise.all([
+      loadRoutine(ctx.db),
+      fetchDayData(ctx.db, [now.date], ctx.timezone, true),
+      loadPendingPast(ctx.db, now.date, addDays(now.date, -14), ctx.timezone),
+      dailyMaintenance(ctx.db, now.date).then(() => listTasks(ctx.db, ["na_fila"])),
+      loadPreferences(ctx.db),
+      listReminders(ctx.db, { to: now.date, from: addDays(now.date, -30), onlyOpen: true }),
+    ]),
+  );
   const day = projectDay(routine, now.date, ctx.timezone);
-  const { current, next } = currentAndNext(day, now.minutes);
-  const [[plan], pending, queue, prefs, reminders] = await Promise.all([
-    loadDayPlans(ctx.db, routine, [now.date], ctx.timezone, true),
-    loadPendingPast(ctx.db, now.date, addDays(now.date, -14), ctx.timezone),
-    listTasks(ctx.db, ["na_fila"]),
-    loadPreferences(ctx.db),
-    listReminders(ctx.db, { to: now.date, from: addDays(now.date, -30), onlyOpen: true }),
-  ]);
+  const [plan] = buildDayPlans(routine, dayData, [now.date], ctx.timezone, true);
   // Sugestões da fila para o próximo bloco produtivo ainda vago.
   const nextOpen = plan?.blocks.find((b) => b.block.acceptsTasks && b.block.start >= now.minutes && b.specStatus === "vago");
   const nextSuggestions = nextOpen
@@ -53,39 +53,15 @@ export default async function HojePage() {
 
   return (
     <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5">
-      <AutoRefresh />
+      <AutoRefresh date={now.date} timezone={ctx.timezone} />
       <div>
         <h1 className="text-3xl">Hoje</h1>
         <p className="text-sm text-muted-foreground">
-          {WEEKDAY_LONG[day.weekday]}, {formatLongDate(day.date)} · {day.profile?.name ?? "Sem perfil"} · agora{" "}
-          {formatHHMM(now.minutes)}
+          {WEEKDAY_LONG[day.weekday]}, {formatLongDate(day.date)} · {day.profile?.name ?? "Sem perfil"} · agora <NowClock initial={now.minutes} />
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Card className="gap-2 py-4">
-          <CardHeader className="px-4">
-            <CardDescription>Agora</CardDescription>
-            <CardTitle className="text-lg">{current ? current.block.title : "Nenhum bloco"}</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 text-sm text-muted-foreground">
-            {current
-              ? `${range(current)} · termina às ${formatHHMM(current.block.end)}`
-              : next
-                ? `Tempo livre até ${formatHHMM(next.block.start)}.`
-                : "Sem mais blocos hoje."}
-          </CardContent>
-        </Card>
-        <Card className="gap-2 py-4">
-          <CardHeader className="px-4">
-            <CardDescription>Próximo</CardDescription>
-            <CardTitle className="text-lg">{next ? next.block.title : "—"}</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 text-sm text-muted-foreground">
-            {next ? `${range(next)} · ${KIND_LABEL[next.block.kind]}` : "Nada mais na grade de hoje."}
-          </CardContent>
-        </Card>
-      </div>
+      <NowCards day={day} initialNow={now.minutes} />
 
       {plan && (
         <DayRitual

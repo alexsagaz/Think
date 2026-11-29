@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useOptimisticList } from "@/lib/client/use-optimistic-list";
 import { toast } from "sonner";
 import { addShoppingAction, clearBoughtAction, setShoppingDoneAction } from "@/app/(app)/capture-actions";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import type { ShoppingItem } from "@/lib/db/capture";
 
-export function ShoppingList({ items }: { items: ShoppingItem[] }) {
+export function ShoppingList({ items: serverItems }: { items: ShoppingItem[] }) {
+  // Marcar como comprado responde na hora (decisão 53).
+  const { items, mutate } = useOptimisticList(serverItems);
   const [title, setTitle] = useState("");
   const [pending, start] = useTransition();
   const add = () =>
@@ -37,7 +40,7 @@ export function ShoppingList({ items }: { items: ShoppingItem[] }) {
             <li key={i.id} className="flex items-center gap-3 py-2 text-sm rule-dotted last:border-b-0">
               <Checkbox
                 checked={i.done}
-                onCheckedChange={(c) => start(async () => void (await setShoppingDoneAction({ id: i.id, done: c === true })))}
+                onCheckedChange={(c) => mutate({ id: i.id, change: { done: c === true } }, () => setShoppingDoneAction({ id: i.id, done: c === true }))}
                 aria-label={`Comprado: ${i.title}`}
               />
               <span className={i.done ? "text-muted-foreground line-through" : ""}>{i.title}</span>

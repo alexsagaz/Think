@@ -12,7 +12,7 @@ import { loadItems, loadPendingPast } from "@/lib/db/day";
 import { loadPendingProposal, loadWeekPlan } from "@/lib/db/planning";
 import { loadRoutine } from "@/lib/db/routine";
 import { listProjects, listTasks } from "@/lib/db/tasks";
-import { loadDayPlans } from "@/lib/day/load";
+import { buildDayPlans, fetchDayData } from "@/lib/day/load";
 import { toTaskViews } from "@/lib/day/views";
 import { formatShortDate, WEEKDAY_SHORT } from "@/lib/labels";
 import { addDays, formatHHMM, isoWeekday, isValidIsoDate, nowInTimezone, weekDates } from "@/lib/scheduler/time";
@@ -111,13 +111,14 @@ export default async function PlanejamentoPage({ searchParams }: { searchParams:
       />
     );
   } else if (step === 3) {
-    const routine = await loadRoutine(ctx.db);
-    const [plans, plan, tasks, projects] = await Promise.all([
-      loadDayPlans(ctx.db, routine, week, ctx.timezone),
+    const [routine, dayData, plan, tasks, projects] = await Promise.all([
+      loadRoutine(ctx.db),
+      fetchDayData(ctx.db, week, ctx.timezone),
       loadWeekPlan(ctx.db, week[0]!),
       listTasks(ctx.db, ["na_fila"]),
       listProjects(ctx.db),
     ]);
+    const plans = buildDayPlans(routine, dayData, week, ctx.timezone);
     body = (
       <WeekDistribute
         days={plans.map((p) => ({ date: p.date, planned: p.load.plannedMin, capacity: p.load.capacityMin }))}

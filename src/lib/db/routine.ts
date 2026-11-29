@@ -25,7 +25,19 @@ function parseRows<T>(schema: z.ZodType<T>, rows: unknown, action: string): T[] 
   return parsed.data;
 }
 
+/**
+ * Rotina completa (perfis, blocos e áreas). Se ainda não houver nenhum perfil,
+ * grava a rotina-base e carrega de novo: a garantia que antes rodava em toda
+ * requisição só custa uma ida extra ao banco no primeiro acesso (decisão 53).
+ */
 export async function loadRoutine(db: SupabaseClient): Promise<Routine> {
+  const routine = await fetchRoutine(db);
+  if (routine.profiles.length > 0) return routine;
+  await ensureRotinaBase(db);
+  return fetchRoutine(db);
+}
+
+async function fetchRoutine(db: SupabaseClient): Promise<Routine> {
   const [profiles, blocks, areas] = await Promise.all([
     db.from("routine_profiles").select("id, key, name, weekdays").order("created_at"),
     db.from("routine_blocks").select(BLOCK_COLUMNS).order("start_time"),

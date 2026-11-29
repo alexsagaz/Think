@@ -7,20 +7,18 @@ import { countInbox } from "@/lib/db/capture";
 import { loadAreas } from "@/lib/db/routine";
 import { listProjects } from "@/lib/db/tasks";
 import { ConfigNeeded } from "@/components/app/config-needed";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { getAppContext } from "@/lib/app-context";
+import { timed } from "@/lib/perf/timing";
 import { signOutAction } from "../entrar/actions";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getAppContext();
   if (ctx.status === "unconfigured") return <ConfigNeeded />;
   if (ctx.status === "anonymous") redirect("/entrar");
-  const [projects, areas, inboxCount] = await Promise.all([
-    listProjects(ctx.db).catch(() => []),
-    loadAreas(ctx.db).catch(() => []),
-    countInbox(ctx.db).catch(() => 0),
-  ]);
+  const [projects, areas, inboxCount] = await timed("layout", () =>
+    Promise.all([listProjects(ctx.db).catch(() => []), loadAreas(ctx.db).catch(() => []), countInbox(ctx.db).catch(() => 0)]),
+  );
 
   return (
     <div className="min-h-dvh">
@@ -39,12 +37,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <CaptureBar areas={areas.filter((a) => !a.archived).map(toAreaView)} projects={projects} />
       </header>
       <main className="mx-auto max-w-7xl px-4 pt-5 pb-24 md:pb-8">
-        {ctx.setupError && (
-          <Alert variant="destructive" className="mb-4">
-            <AlertTitle>Não foi possível preparar seus dados</AlertTitle>
-            <AlertDescription>{ctx.setupError}</AlertDescription>
-          </Alert>
-        )}
         {children}
       </main>
       <BottomNav inboxCount={inboxCount} />

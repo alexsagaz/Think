@@ -3,6 +3,7 @@
 import { AlertCircle, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { AreaDot } from "@/components/areas/area-ui";
+import { useNowMinutes } from "@/lib/client/use-now";
 import { KIND_ICON } from "@/components/calendar/block-style";
 import { formatShortDate, ITEM_STATUS_LABEL, KIND_LABEL } from "@/lib/labels";
 import { formatHHMM } from "@/lib/scheduler/time";
@@ -38,7 +39,7 @@ function PlanSummary({ p }: { p: BlockPlanView }) {
 
 export function DayTimeline({
   plan,
-  nowMinutes,
+  nowMinutes: initialNow,
   isToday,
   pendingPast,
 }: {
@@ -47,6 +48,7 @@ export function DayTimeline({
   isToday: boolean;
   pendingPast: ItemView[];
 }) {
+  const nowMinutes = useNowMinutes(initialNow);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const open = plan.blocks.find((b) => b.block.id === openKey) ?? null;
   const vagos = plan.blocks.filter((b) => b.specStatus === "vago" && (!isToday || b.block.end > nowMinutes));
