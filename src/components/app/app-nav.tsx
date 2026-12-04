@@ -54,7 +54,7 @@ const GROUPS: NavGroup[] = [
       { href: "/tarefas", label: "Tarefas e listas", icon: ListChecks, dot: "bg-amarelo", match: (p, aba) => starts(p, "/tarefas") && aba !== "projetos" },
       { href: "/planejamento", label: "Planejar", icon: MapIcon, dot: "bg-amarelo", match: (p) => starts(p, "/planejamento") || starts(p, "/comprometimento") },
       { href: "/execucao", label: "Foco", icon: Timer, dot: "bg-amarelo", match: (p) => starts(p, "/execucao") },
-      { href: "/rotinas", label: "Rotinas", icon: LayoutList, dot: "bg-amarelo", match: (p) => starts(p, "/rotinas") },
+      { href: "/rotinas", label: "Rotina", icon: LayoutList, dot: "bg-amarelo", match: (p) => starts(p, "/rotinas") },
     ],
   },
   {

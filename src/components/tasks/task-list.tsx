@@ -9,7 +9,7 @@ import type { TaskView } from "@/components/day/types";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Project } from "@/lib/db/schemas";
-import { ENERGY_LABEL, formatMinutes, PRIORITY_LABEL } from "@/lib/labels";
+import { ENERGY_LABEL, formatShortDate, formatMinutes, PRIORITY_LABEL } from "@/lib/labels";
 import { isIncomplete, remainingMinutes } from "@/lib/scheduler/fit";
 import { diffDays } from "@/lib/scheduler/time";
 import { cn } from "@/lib/utils";
@@ -124,6 +124,7 @@ export function TaskList({ tasks: serverTasks, projects, areas, today }: { tasks
                         t.energyLevel ? `energia ${ENERGY_LABEL[t.energyLevel].toLowerCase()}` : null,
                         t.estimatedMin ? (t.doneMin ? `faltam ${formatMinutes(remainingMinutes(t))}` : formatMinutes(t.estimatedMin)) : null,
                         t.timesPostponed ? `voltou ${t.timesPostponed}x` : null,
+                        t.plannedFor && t.status !== "concluida" ? (t.plannedFor === today ? "no plano de hoje" : `planejada p/ ${formatShortDate(t.plannedFor)}`) : null,
                       ]
                         .filter(Boolean)
                         .join(" · ")}
@@ -138,7 +139,7 @@ export function TaskList({ tasks: serverTasks, projects, areas, today }: { tasks
                 )}
                 <span className="flex items-center gap-0.5">
                   {t.status === "na_fila" && (
-                    <Button size="icon-sm" variant="ghost" aria-label={`Encaixar ${t.title}`} title="Encaixar num bloco" onClick={() => setAllocating(t)}>
+                    <Button size="icon-sm" variant="ghost" aria-label={`Planejar ${t.title}`} title="Planejar para um dia" onClick={() => setAllocating(t)}>
                       <CalendarPlus />
                     </Button>
                   )}
@@ -177,7 +178,7 @@ export function TaskList({ tasks: serverTasks, projects, areas, today }: { tasks
         projects={projects}
         areas={areas}
       />
-      <AllocateDialog task={allocating} today={today} onClose={() => setAllocating(null)} />
+      <AllocateDialog key={allocating?.id ?? "none"} task={allocating} today={today} onClose={() => setAllocating(null)} />
     </div>
   );
 }

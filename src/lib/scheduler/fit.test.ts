@@ -27,6 +27,10 @@ const task = (over: Partial<Task> = {}): Task => ({
   timesPostponed: 0,
   queuedAt: "2026-11-20T12:00:00Z",
   doneMin: 0,
+  plannedFor: null,
+  plannedTime: null,
+  planPosition: 0,
+  completedAt: null,
   ...over,
 });
 

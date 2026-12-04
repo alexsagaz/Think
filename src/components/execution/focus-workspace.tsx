@@ -33,6 +33,8 @@ export interface ExecTaskView extends ExecTask {
   projectName: string | null;
   /** Minuto do dia em que a tarefa está encaixada hoje, se estiver. */
   todayAt: number | null;
+  /** Está no plano de hoje (decisão 70), com ou sem horário. */
+  inPlan: boolean;
 }
 
 export interface SessionView extends FocusSession {
@@ -93,8 +95,11 @@ function sortQueue(a: ExecTaskView, b: ExecTaskView) {
   return a.priority - b.priority || (a.deadlineAt ?? "9").localeCompare(b.deadlineAt ?? "9");
 }
 
+const isToday = (t: ExecTaskView) => t.todayAt !== null || t.inPlan;
+const byTodayTime = (a: ExecTaskView, b: ExecTaskView) => (a.todayAt ?? 9999) - (b.todayAt ?? 9999);
+
 function defaultTaskId(tasks: readonly ExecTaskView[]): string | null {
-  const today = tasks.filter((t) => t.todayAt !== null).sort((a, b) => a.todayAt! - b.todayAt!);
+  const today = tasks.filter(isToday).sort(byTodayTime);
   return (today[0] ?? [...tasks].sort(sortQueue)[0])?.id ?? null;
 }
 
@@ -109,7 +114,9 @@ export function FocusWorkspace({
   openSession,
   todaySessions,
   defaults,
+  initialTaskId = null,
 }: {
+  initialTaskId?: string | null;
   tasks: ExecTaskView[];
   progress: Record<string, ProjectProgress>;
   openSession: SessionView | null;
@@ -122,7 +129,9 @@ export function FocusWorkspace({
     openSession?.interruptions ?? [],
     (list: Interruption[], item: Interruption) => [...list, item],
   );
-  const [selectedId, setSelectedId] = useState<string | null>(() => openSession?.taskId ?? defaultTaskId(tasks));
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => openSession?.taskId ?? (initialTaskId && tasks.some((t) => t.id === initialTaskId) ? initialTaskId : defaultTaskId(tasks)),
+  );
   const [focusMin, setFocusMin] = useState(String(defaults.focusMin));
   const [breakMin, setBreakMin] = useState(String(defaults.breakMin));
   const [autoBreak, setAutoBreak] = useState(true);
@@ -294,8 +303,8 @@ export function FocusWorkspace({
     const q = filter.trim().toLowerCase();
     const match = (t: ExecTaskView) => !q || t.title.toLowerCase().includes(q) || (t.projectName ?? "").toLowerCase().includes(q);
     return {
-      today: tasks.filter((t) => t.todayAt !== null && match(t)).sort((a, b) => a.todayAt! - b.todayAt!),
-      queue: tasks.filter((t) => t.todayAt === null && match(t)).sort(sortQueue),
+      today: tasks.filter((t) => isToday(t) && match(t)).sort(byTodayTime),
+      queue: tasks.filter((t) => !isToday(t) && match(t)).sort(sortQueue),
     };
   }, [tasks, filter]);
 
@@ -480,7 +489,7 @@ export function FocusWorkspace({
               </p>
             ) : (
               <>
-                <TaskGroup title="Agenda de hoje" tasks={today} selectedId={selectedId} onSelect={setSelectedId} showTime />
+                <TaskGroup title="Plano de hoje" tasks={today} selectedId={selectedId} onSelect={setSelectedId} showTime />
                 <TaskGroup title="Fila" tasks={queue} selectedId={selectedId} onSelect={setSelectedId} />
               </>
             )}

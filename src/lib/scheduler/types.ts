@@ -120,7 +120,7 @@ export interface UserPreferences {
 
 // ---------- Fase 2A: camada por data, tarefas e execução ----------
 
-export const ITEM_SOURCES = ["rotina", "tarefa", "recorrencia", "externo"] as const;
+export const ITEM_SOURCES = ["rotina", "tarefa", "recorrencia", "externo", "compromisso"] as const;
 export type ItemSource = (typeof ITEM_SOURCES)[number];
 
 export const ITEM_STATUSES = ["planejado", "concluido", "parcial", "adiado", "cancelado", "nao_iniciado"] as const;
@@ -172,6 +172,11 @@ export interface Task {
   queuedAt: string;
   /** Minutos já feitos (soma das sessões). */
   doneMin: number;
+  /** Plano do dia (decisão 70): data em que a usuária quer fazer, com horário opcional (HH:MM). */
+  plannedFor: string | null;
+  plannedTime: string | null;
+  planPosition: number;
+  completedAt: string | null;
 }
 
 export const OCCURRENCE_STATUSES = [

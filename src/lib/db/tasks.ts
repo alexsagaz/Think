@@ -6,7 +6,7 @@ import { DbError, toDbError } from "./errors";
 import { projectRowSchema, taskRowSchema, type Project, type taskInputSchema } from "./schemas";
 
 const TASK_COLUMNS =
-  "id, title, notes, theme, area_id, project_id, priority, energy_level, estimated_min, deadline_at, divisibility, min_session_min, status, times_postponed, queued_at, task_sessions(minutes)";
+  "id, title, notes, theme, area_id, project_id, priority, energy_level, estimated_min, deadline_at, divisibility, min_session_min, status, times_postponed, queued_at, planned_for, planned_time, plan_position, completed_at, task_sessions(minutes)";
 
 function parse<T>(schema: z.ZodType<T>, rows: unknown, action: string): T[] {
   const r = z.array(schema).safeParse(rows ?? []);

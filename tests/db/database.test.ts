@@ -85,7 +85,7 @@ afterAll(async () => {
 });
 
 describe("migrations", () => {
-  it("criam as 18 tabelas com RLS ativo", async () => {
+  it("criam as 21 tabelas com RLS ativo", async () => {
     const { rows } = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select c.relname, c.relrowsecurity
          from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -93,7 +93,10 @@ describe("migrations", () => {
     );
     expect(rows.map((r) => r.relname)).toEqual([
       "areas",
+      "day_capacity",
       "execution_records",
+      "habit_checks",
+      "habits",
       "ideas",
       "inbox_items",
       "integrations",
@@ -797,5 +800,82 @@ describe("Etapa 1A — manutenção diária e Execução", () => {
     await expectSqlError("P0001", () => asUser(USER_B, (c) => c.query("select public.registrar_interrupcao($1, 'oi')", [s])));
     const seen = await asUser(USER_B, async (c) => (await one<{ n: number }>(c, "select count(*)::int n from public.task_sessions where id = $1", [s])).n);
     expect(seen).toBe(0);
+  });
+});
+
+describe("Fase 2.1 — rotina por capacidade", () => {
+  const one = async <T = Record<string, unknown>>(c: pg.Client, sql: string, params: unknown[] = []) =>
+    (await c.query(sql, params)).rows[0] as T;
+  const task = async (c: pg.Client, title: string) =>
+    (await one<{ id: string }>(c, "insert into public.tasks (title) values ($1) returning id", [title])).id;
+
+  it("rotina flexível: desativa blocos antigos, cria Trabalho seg–sáb e hábitos, sem repetir", async () => {
+    // USER_A já tem a rotina-base (testes anteriores). A função roda como dona do banco, como na migration.
+    await db.query("select public._aplicar_rotina_flexivel($1)", [USER_A]);
+    await db.query("select public._aplicar_rotina_flexivel($1)", [USER_A]);
+    await asUser(USER_A, async (c) => {
+      const active = await c.query<{ title: string; weekdays: number[]; start_time: string; end_time: string }>(
+        "select title, weekdays, start_time::text, end_time::text from public.routine_blocks where active",
+      );
+      expect(active.rows).toEqual([{ title: "Trabalho", weekdays: [1, 2, 3, 4, 5, 6], start_time: "08:00:00", end_time: "14:00:00" }]);
+      const profiles = await c.query<{ key: string; weekdays: number[] }>("select key, weekdays from public.routine_profiles order by key");
+      expect(profiles.rows.find((p) => p.key === "semana_flexivel")?.weekdays).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      expect(profiles.rows.filter((p) => p.key !== "semana_flexivel").every((p) => p.weekdays.length === 0)).toBe(true);
+      const inactive = await one<{ n: number }>(c, "select count(*)::int n from public.routine_blocks where not active");
+      expect(inactive.n).toBeGreaterThan(0);
+      const habits = await c.query<{ title: string; target_per_week: number }>("select title, target_per_week from public.habits order by position");
+      expect(habits.rows).toEqual([
+        { title: "Páginas matinais", target_per_week: 5 },
+        { title: "Academia / exercício", target_per_week: 3 },
+      ]);
+    });
+    // Ninguém autenticado chama a função de migração.
+    await expectSqlError("42501", () => asUser(USER_A, (c) => c.query("select public._aplicar_rotina_flexivel($1)", [USER_A])));
+  });
+
+  it("hábitos: uma marcação por dia, só da própria usuária", async () => {
+    const habitId = await asUser(
+      USER_A,
+      async (c) => (await one<{ id: string }>(c, "insert into public.habits (title, target_per_week) values ('Ler', 4) returning id")).id,
+      { commit: true },
+    );
+    await asUser(USER_A, async (c) => {
+      await c.query("insert into public.habit_checks (habit_id, date) values ($1, '2026-12-07')", [habitId]);
+      await expectSqlError("23505", () => c.query("insert into public.habit_checks (habit_id, date) values ($1, '2026-12-07')", [habitId]));
+    });
+    await expectSqlError("23514", () => asUser(USER_A, (c) => c.query("insert into public.habits (title, target_per_week) values ('X', 8)")));
+    // B não vê o hábito de A nem consegue marcar nele.
+    const seen = await asUser(USER_B, async (c) => (await one<{ n: number }>(c, "select count(*)::int n from public.habits where id = $1", [habitId])).n);
+    expect(seen).toBe(0);
+    await expectSqlError("23503", () => asUser(USER_B, (c) => c.query("insert into public.habit_checks (habit_id, date) values ($1, '2026-12-07')", [habitId])));
+  });
+
+  it("capacidade do dia: um nível por data e por usuária", async () => {
+    await asUser(USER_A, async (c) => {
+      await c.query("insert into public.day_capacity (date, level) values ('2026-12-07', 'leve')");
+      await expectSqlError("23505", () => c.query("insert into public.day_capacity (date, level) values ('2026-12-07', 'cheio')"));
+    });
+    await expectSqlError("23514", () => asUser(USER_A, (c) => c.query("insert into public.day_capacity (date, level) values ('2026-12-08', 'muito')")));
+    await asUser(USER_B, (c) => c.query("insert into public.day_capacity (date, level) values ('2026-12-07', 'cheio')"));
+  });
+
+  it("plano do dia: horário só com data; compromisso entra na agenda por data", async () => {
+    await asUser(USER_A, async (c) => {
+      const id = await task(c, "Separar linhas");
+      await c.query("update public.tasks set planned_for = '2026-12-07', planned_time = '15:30' where id = $1", [id]);
+      await expectSqlError("23514", () => c.query("update public.tasks set planned_for = null where id = $1", [id]));
+    });
+    await asUser(USER_A, async (c) => {
+      await c.query(
+        `insert into public.scheduled_items (date, start_at, end_at, source, title, kind, notes)
+         values ('2026-12-07', '2026-12-07T18:00:00-03:00', '2026-12-07T19:00:00-03:00', 'compromisso', 'Dentista', 'ancora_fixa', 'levar exame')`,
+      );
+      await expectSqlError("23514", () =>
+        c.query(
+          `insert into public.scheduled_items (date, start_at, end_at, source, title, kind)
+           values ('2026-12-07', '2026-12-07T18:00:00-03:00', '2026-12-07T19:00:00-03:00', 'outro', 'X', 'ancora_fixa')`,
+        ),
+      );
+    });
   });
 });

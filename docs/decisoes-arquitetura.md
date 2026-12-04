@@ -221,14 +221,18 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
     - busca de texto do Postgres, em português e sem acento.
 69. **Arquivos locais:** o app é a fonte da verdade. Importação por upload, exportação em zip `.md` e leitura do acervo do Drive na Fase 7. A File System Access API não é usada como base: só funciona no Chrome e no Edge e pede permissão a cada sessão.
 
-70. **Rotina real (04/12/2026, fato informado pela usuária):** o único compromisso fixo hoje é o **trabalho, das 08:00 às 14:00**. Academia, estudos e os demais blocos da rotina-base não acontecem em horário fixo. Isso muda a base do planejamento (Fase 2). Proposta, que aguarda o ok da usuária:
-    - **âncoras** são só o trabalho e os compromissos com data e hora; o resto do dia é tempo livre, sem blocos;
-    - a **capacidade do dia** é quanto desse tempo livre ela quer usar (dia leve, normal ou cheio), e não o total de horas livres;
-    - o **plano do dia** é uma lista curta tirada da fila, com horário opcional;
-    - **hábitos** viram metas flexíveis da semana (ex.: academia 3×), sem horário;
-    - **casa e plantas** viram tarefas recorrentes que aparecem quando vencem;
-    - os blocos atuais são **desativados** (o que é reversível), e não apagados.
+70. **Rotina real (04/12/2026, confirmada pela usuária):** o único compromisso fixo hoje é o **trabalho, das 08:00 às 14:00, de segunda a sábado**. Academia, estudos e os demais blocos da rotina-base não acontecem em horário fixo. A usuária aprovou trocar os blocos "por outra configuração":
+    - **âncoras** são só o trabalho e os **compromissos** com data e hora (guardados na agenda por data, `scheduled_items` com origem `compromisso`); o resto do dia é tempo livre, sem blocos;
+    - a **capacidade do dia** é quanto desse tempo livre ela quer usar: folga, leve, normal ou cheio (minutos de cada nível editáveis em Rotinas). Não é o total de horas livres;
+    - o **plano do dia** é uma lista curta tirada da fila (`tasks.planned_for`), com horário opcional. O que passou da data sem ser feito vai para **"decidir"** (hoje, amanhã, fila, feito ou cancelar), sem voltar sozinho;
+    - **hábitos** viram metas da semana (ex.: academia 3×), sem horário, marcados por dia;
+    - **casa e plantas** aparecem no Hoje quando vencem (pelos dias da semana de cada atividade). Uma pendência atrasada aparece uma vez só, sem acumular;
+    - os blocos antigos foram **desativados**, não apagados: os três perfis antigos ficaram sem dias e um perfil novo, "Semana flexível", cobre os 7 dias. Voltar atrás é reatribuir os dias e reativar os blocos.
 71. **Visual aplicado ao app (entrega 1.2):** paleta do prompt mestre e fonte Figtree; barra lateral escura agrupada por núcleo no computador e barra inferior com captura no centro no celular. A busca entra na 1.4: não aparece botão de busca antes de ela funcionar.
+
+72. **Ordem de entrega após a Fase 1.2** (combinada com a usuária em 04/12): (1) rotina por capacidade e Hoje novo; (2) planejamento da semana por capacidade, que substitui o ritual de 4 passos (ele dependia dos blocos desativados); (3) captura universal e notas; (4) Visão geral, registro de humor e busca `Ctrl/Cmd+K`.
+73. **Hábitos iniciais** (ajustáveis em Rotinas): "Páginas matinais" 5× por semana (no app, o bloco de fim de semana estava desligado) e "Academia / exercício" 3× por semana. O 3× é **hipótese de partida**: a usuária disse que a academia não tem horário fixo, mas não disse a frequência.
+74. **A rotina-base continua no cadastro de contas novas** (só existe a conta da usuária e os cadastros estão fechados). Ela serve aos testes de banco. Se um dia abrir cadastro, o padrão passa a ser a configuração flexível.
 
 ## Lacunas abertas
 

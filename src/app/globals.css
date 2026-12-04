@@ -140,3 +140,13 @@
     background-image: repeating-linear-gradient(to bottom, transparent 0 27px, color-mix(in oklch, var(--rule) 45%, transparent) 27px 28px);
   }
 }
+
+/* Marcação de concluído: o círculo "floresce" (Personal OS, decisão 66). */
+@keyframes bloom {
+  0% { transform: scale(0.7); }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[bloom"] { animation: none !important; }
+}

@@ -118,10 +118,23 @@
   - barra lateral escura agrupada no computador;
   - barra inferior no celular com a captura no centro e o menu "Mais".
   - Testes: tsc, 98 unitários e build passaram.
-- Próximas entregas:
-  - **1.3** Visão geral;
-  - **1.4** busca `Ctrl/Cmd+K`;
-  - **1.5** captura universal com anexos, ligações e nota simples.
+- A Visão geral, a busca e a captura universal mudaram de lugar na fila (decisão 72).
+
+## Personal OS — Fase 2: rotina por capacidade (04/12/2026, no ar)
+- **Confirmado pela usuária (04/12):** trabalho de segunda a sábado, das 08:00 às 14:00; os blocos antigos saem e entra a configuração por capacidade (decisão 70).
+- **2.1 Rotina flexível e Hoje novo** ✅
+  - Migration `20261204000001_rotina_flexivel` aplicada em produção:
+    - os 50 blocos antigos foram desligados, não apagados; os 3 perfis antigos ficaram sem dias;
+    - perfil "Semana flexível" com a âncora Trabalho de seg a sáb, 08:00–14:00;
+    - hábitos iniciais: páginas matinais 5× e academia 3× (hipótese, decisão 73);
+    - novas tabelas `habits`, `habit_checks` e `day_capacity`, com RLS;
+    - compromissos na agenda por data.
+  - **Hoje:** "agora" entre as âncoras, compromissos, plano do dia com capacidade (folga, leve, normal ou cheio) e barra de carga, puxar da fila, tarefa nova direto no plano, horário opcional, focar (abre a aba Foco na tarefa), "Para decidir", hábitos da semana, casa quando vence e lembretes.
+  - **Rotina** virou configuração: capacidade, hábitos, âncoras, casa e plantas (agora editáveis) e áreas. A rotina antiga fica guardada num quadro fechado.
+  - **Tarefas e projetos:** "encaixar num bloco" virou "planejar para um dia".
+- **2.2 Planejar a semana** ✅: resumo da semana anterior, foco da semana e os 7 dias com nível de capacidade, carga, âncoras e tempo de casa; tarefas por dia e a fila sem dia. Substitui o ritual de 4 passos (decisão 72). O Comprometimento passou a ler o plano do dia e os hábitos novos.
+- **Testes:** tsc ok, 107 unitários, 42 de banco e build ok. Prévia local com dados de exemplo, sem transbordar em 320, 390 e 1280 px.
+- Depois: captura universal e notas (1.5), Visão geral, humor e busca (1.3 e 1.4).
 
 **Pendências reais**
 - ~~Token de gerenciamento do Supabase~~: renovado pela usuária em 04/12.

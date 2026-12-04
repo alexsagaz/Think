@@ -26,6 +26,9 @@ export interface ExecTask {
   steps: Step[];
   sessionCount: number;
   doneMin: number;
+  /** Plano do dia (decisão 70). */
+  plannedFor: string | null;
+  plannedTime: string | null;
 }
 
 export interface FocusSession {
@@ -65,6 +68,8 @@ const execTaskRow = z
     estimated_min: z.number().int().nullable(),
     deadline_at: z.string().nullable(),
     steps: stepsSchema.catch([]),
+    planned_for: z.string().nullable().optional(),
+    planned_time: z.string().nullable().optional(),
     task_sessions: sessionsEmbed,
   })
   .transform(
@@ -83,6 +88,8 @@ const execTaskRow = z
         steps: r.steps,
         sessionCount: closed.length,
         doneMin: closed.reduce((sum, s) => sum + s.minutes, 0),
+        plannedFor: r.planned_for ?? null,
+        plannedTime: r.planned_time ? r.planned_time.slice(0, 5) : null,
       };
     },
   );
@@ -117,7 +124,7 @@ const SESSION_COLUMNS = "id, task_id, started_at, ended_at, planned_min, minutes
 export async function listExecTasks(db: SupabaseClient): Promise<ExecTask[]> {
   const { data, error } = await db
     .from("tasks")
-    .select("id, title, notes, project_id, area_id, status, priority, estimated_min, deadline_at, steps, task_sessions(minutes, ended_at)")
+    .select("id, title, notes, project_id, area_id, status, priority, estimated_min, deadline_at, steps, planned_for, planned_time, task_sessions(minutes, ended_at)")
     .in("status", ["na_fila", "agendada"])
     .order("queued_at", { ascending: true });
   if (error) throw toDbError("Carregar tarefas", error);

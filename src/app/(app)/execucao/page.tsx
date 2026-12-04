@@ -7,11 +7,12 @@ import { loadPreferences } from "@/lib/db/routine";
 import { listProjects } from "@/lib/db/tasks";
 import { timed } from "@/lib/perf/timing";
 import { DEFAULT_BREAK_MIN, DEFAULT_FOCUS_MIN, projectProgress, type ProjectProgress } from "@/lib/scheduler/pomodoro";
-import { nowInTimezone, zonedInstant } from "@/lib/scheduler/time";
+import { nowInTimezone, parseHHMM, zonedInstant } from "@/lib/scheduler/time";
 
 export const metadata: Metadata = { title: "Execução" };
 
-export default async function ExecucaoPage() {
+export default async function ExecucaoPage({ searchParams }: { searchParams: Promise<{ tarefa?: string }> }) {
+  const { tarefa } = await searchParams;
   const ctx = await getAppContext();
   if (ctx.status !== "ok") return null;
   const today = nowInTimezone(ctx.timezone).date;
@@ -35,6 +36,10 @@ export default async function ExecucaoPage() {
   for (const i of items) {
     if (i.taskId && i.status === "planejado" && !todayAt.has(i.taskId)) todayAt.set(i.taskId, i.start);
   }
+  // Plano do dia (decisão 70): horário escolhido, se houver.
+  for (const t of tasks) {
+    if (t.plannedFor === today && t.plannedTime && !todayAt.has(t.id)) todayAt.set(t.id, parseHHMM(t.plannedTime));
+  }
 
   const progress: Record<string, ProjectProgress> = {};
   for (const id of new Set(stats.map((s) => s.projectId))) progress[id] = projectProgress(stats.filter((s) => s.projectId === id));
@@ -43,6 +48,7 @@ export default async function ExecucaoPage() {
     ...t,
     projectName: t.projectId ? (projectName.get(t.projectId) ?? null) : null,
     todayAt: todayAt.get(t.id) ?? null,
+    inPlan: t.plannedFor === today,
   }));
   const titleOf = new Map(tasks.map((t) => [t.id, t.title]));
   const sessionViews: SessionView[] = sessions.map((s) => ({ ...s, taskTitle: titleOf.get(s.taskId) ?? "Tarefa encerrada" }));
@@ -58,6 +64,7 @@ export default async function ExecucaoPage() {
         progress={progress}
         openSession={open ? { ...open, taskTitle: titleOf.get(open.taskId) ?? "Tarefa" } : null}
         todaySessions={sessionViews}
+        initialTaskId={tarefa ?? null}
         defaults={{ focusMin: prefs?.studyFocusMin ?? DEFAULT_FOCUS_MIN, breakMin: prefs?.studyBreakMin ?? DEFAULT_BREAK_MIN }}
       />
     </div>
