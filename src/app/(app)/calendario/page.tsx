@@ -4,7 +4,8 @@ import Link from "next/link";
 import { CalendarLegend } from "@/components/calendar/legend";
 import { TimeGrid } from "@/components/calendar/time-grid";
 import { UnplacedList } from "@/components/day/unplaced-list";
-import { loadDayPlans } from "@/lib/day/load";
+import { buildDayPlans, fetchDayData } from "@/lib/day/load";
+import { timed } from "@/lib/perf/timing";
 import { Button } from "@/components/ui/button";
 import { getAppContext } from "@/lib/app-context";
 import { toAreaView, toDayColumns, toProfileView } from "@/lib/calendar/views";
@@ -35,9 +36,13 @@ export default async function CalendarioPage({
   const now = nowInTimezone(ctx.timezone);
   const date = sp.data && isValidIsoDate(sp.data) ? sp.data : now.date;
 
-  const routine = await loadRoutine(ctx.db);
+  // Rotina e dados por data numa rodada só (decisão 53).
+  const dates = mode === "dia" ? [date] : weekDates(date);
+  const [routine, dayData] = await timed("calendario", () =>
+    Promise.all([loadRoutine(ctx.db), fetchDayData(ctx.db, dates, ctx.timezone)]),
+  );
   const projected = mode === "dia" ? [projectDay(routine, date, ctx.timezone)] : projectWeek(routine, date, ctx.timezone);
-  const plans = await loadDayPlans(ctx.db, routine, projected.map((d) => d.date), ctx.timezone);
+  const plans = buildDayPlans(routine, dayData, projected.map((d) => d.date), ctx.timezone);
   const days = toDayColumns(projected, routine, now.date).map((d, i) => ({ ...d, plan: plans[i] }));
   const unplaced = plans.flatMap((p) => p.unplaced);
   const step = mode === "dia" ? 1 : 7;

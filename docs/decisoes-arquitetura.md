@@ -150,7 +150,129 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
 49. **Captura em quatro modos** (entrada livre, tarefa, projeto e ideia), com **triagem por perguntas fixas** na Caixa de entrada. A sugestão por IA fica para a Fase 3.
 50. **Rituais de planejamento** (Entrega 3): semana em 4 passos, dia com aviso de excesso e encerramento opcional.
 
-## Lacunas abertas (decidir no início da Fase 2)
+## Personal OS — Etapa 1A (29/11/2026)
+
+51. **Evolução para Personal OS.** O app deixa de ser só "rotina adaptativa" e vira um hub que conecta rotina, projetos, tarefas, execução, conteúdo, estudos, vida e (depois) conhecimento. Objetivo de longo prazo: substituir o Notion com algo mais leve e orientado à execução.
+52. **Roteiro em etapas** (aprovado pela usuária). Substitui as antigas Fases 2B a 5:
+    - **1A — Pronto para segunda (30/11):** performance, aba Execução (Pomodoro 45/15) e importação dos dados reais.
+    - **1B — Semana 1, em uso:** navegação de 8 áreas, Dashboard com Painel de Contexto, `Ctrl/Cmd+K` e busca global, 7 perfis de rotina e redesenho visual.
+    - **1C — Encaixe automático** de todas as tarefas e recorrências em horários livres, sem invadir o descanso (era a antiga 2B).
+    - **1D — Integrações:** IA (captura, imprevistos, perguntas) e Google Calendar. Dependem de chaves e de um projeto no Google Cloud, que a usuária ainda não tem.
+    - **Etapa 2:** projetos completos, Criar (editorial e estudos) e Vida (compromissos, casa, Asta, finanças).
+    - **Etapa 3:** Conhecimento (segundo cérebro), IA contextual completa e revisões periódicas.
+    - **Etapa 4:** inventário de materiais e polimento do PWA.
+53. **Regras de performance** (valem para todas as telas daqui em diante):
+    - **Resposta imediata:** toda ação muda a tela na hora (estado otimista) e o servidor confirma depois. Se falhar, a tela desfaz e avisa.
+    - **"Aguardando" por item**, nunca da lista inteira.
+    - **Nenhuma gravação ao abrir uma página** (a única exceção é a manutenção diária da fila, que roda no máximo uma vez por dia, com trava no banco).
+    - **No máximo 2 rodadas de consultas** em sequência por página.
+    - **Sessão conferida no próprio servidor** (`getClaims()`, com a chave ES256 do projeto). O proxy já valida a sessão a cada navegação.
+    - **Rotina-base gravada só quando estiver vazia**, e não em toda requisição.
+    - **Tela de carregamento (`loading.tsx`) em toda rota**, para a troca de aba responder na hora.
+    - **O "agora" do Hoje é calculado no navegador**: sem recarregar dados a cada minuto.
+54. **Execução (Pomodoro).**
+    - Padrão 45 min de foco e 15 de pausa, vindos de `user_preferences` (editáveis por sessão).
+    - A sessão é gravada em `task_sessions` **ao iniciar** (`ended_at` vazio). Assim ela sobrevive a recarregar a página e a trocar de aparelho. O tempo restante é calculado a partir do horário de início, sem acumular atraso.
+    - Interrupções e anotações ficam na própria sessão.
+    - Ao encerrar, `registrar_sessao_foco` fecha a sessão e, se a usuária escolher, conclui a tarefa, numa transação.
+    - O progresso do projeto é calculado (tarefas concluídas e minutos registrados), não armazenado.
+    - Subpassos da tarefa: `tasks.steps`, até 12.
+55. **Importação dos dados reais.** A usuária preenche uma planilha no Google Drive, com uma aba por área e gatilhos de memória. Os dados são consolidados, validados com zod e mostrados como prévia antes de gravar. O arquivo com os dados pessoais fica **fora do Git**; só o validador fica versionado.
+56. **Navegação de 8 áreas** (1B): cada área só aparece quando tiver função real (mantém a decisão 26). O banco de ideias vira o passo 1 de **Criar**; **Conhecimento** entra na Etapa 3.
+57. **Região:** banco e funções continuam nos EUA (`us-west-2` e `pdx1`) até medir o efeito das correções. Mudar para São Paulo exige criar um novo projeto no Supabase e migrar os dados.
+58. **Energia 5:** a faixa **08:00–09:30** passa a ter energia 5 (decisão da usuária). Fecha a lacuna aberta na Fase 1.
+59. **Segundo cérebro:** módulo próprio, em Markdown, dentro do app (a usuária não usa o Obsidian hoje). Exportação `.md` prevista. Decisão para a Etapa 3.
+60. **Direção visual (referências de 29/11/2026, aplicação na 1B):**
+    - cantos arredondados, blocos por categoria e painel de navegação lateral;
+    - ilustrações e elementos fofos (sem aparência de imagem gerada por IA);
+    - gráficos leves;
+    - a paleta **não** vem das referências e ainda será definida.
+
+## Personal OS — Prompt mestre (04/12/2026)
+
+61. **Novo roteiro (prompt mestre).** Substitui as etapas 1B, 1C, 1D e 2 a 4 da decisão 52. Cada fase termina com relatório e aprovação:
+    - **0** auditoria (feita em 04/12);
+    - **1** estrutura e visual: protótipo, cores e navegação lateral, Visão geral, busca `Ctrl/Cmd+K`, captura universal com anexos, ligações e nota simples;
+    - **2** planejamento (refeito do zero, testado antes de substituir o atual) e execução;
+    - **3** segundo cérebro;
+    - **4** vida e registros pessoais (inclui humor);
+    - **5** You Bloom (pautas, calendário editorial, laboratório de feed, referências);
+    - **6** acervo de materiais;
+    - **7** IA e automações (Claude, Gemini, Google Calendar e Drive);
+    - **8** portabilidade (PWA, backups, exportação).
+62. **Privacidade simplificada** (pedido da usuária: "não precisa ser tão obcecado"). Substitui a regra de neutralidade da seção 4 do `CLAUDE.md`. Registro de humor e outros registros pessoais são normais no app, sem fluxo de consentimento a cada uso. O que continua valendo: cada conta só vê os próprios dados, as chaves ficam no servidor e o app não diagnostica.
+63. **You Bloom: o Personal OS é a fonte da verdade** de pautas, calendário editorial e tarefas de produção. Os geradores de carrossel (Python) e de Reels (Remotion) continuam no computador da usuária e são citados pelo número do catálogo.
+64. **Notas no banco, em Markdown, com exportação `.md`** (padrão adotado; a usuária não respondeu a este item e pode mudar).
+65. **A planilha de levantamento sai de cena** (revoga a decisão 55). Os dados reais entram pela captura direta na Caixa de entrada e são organizados depois.
+66. **Direção visual revista** (substitui as decisões 45 e 60). A usuária recusou o visual baseado no kit da marca You Bloom e pediu algo mais próximo das referências de 29/11:
+    - cartões grandes e arredondados com fundo colorido e formas decorativas grandes e suaves;
+    - barra lateral escura com ícones;
+    - saudação no topo, busca, minicalendário e linha do tempo do dia;
+    - gráficos leves e histórico de humor com rostinhos;
+    - ilustrações e ícones fofos, sem aparência de imagem gerada por IA;
+    - **paleta do prompt mestre** como ponto de partida. Texto só em oliva profundo (ou creme sobre fundo escuro); as cores claras servem de fundo, porque têm contraste baixo para texto;
+    - o kit da marca (Caligrafia, costura, selo) fica restrito ao núcleo You Bloom.
+67. **Velocidade de entrega:** a usuária quer o app pronto e funcional o quanto antes. O protótipo é rápido e serve só para validar a direção. Depois disso, cada entrega pequena é publicada assim que passar nos testes.
+68. **Modelo de dados do Personal OS:**
+    - poucas entidades: tarefa, projeto, nota, pauta, material, registro pessoal e anexo;
+    - uma **tabela de ligações genérica**, de qualquer registro para qualquer registro;
+    - as ideias viram notas do tipo "ideia", com migração dos dados;
+    - anexos no Supabase Storage, em balde privado;
+    - busca de texto do Postgres, em português e sem acento.
+69. **Arquivos locais:** o app é a fonte da verdade. Importação por upload, exportação em zip `.md` e leitura do acervo do Drive na Fase 7. A File System Access API não é usada como base: só funciona no Chrome e no Edge e pede permissão a cada sessão.
+
+70. **Rotina real (04/12/2026, confirmada pela usuária):** o único compromisso fixo hoje é o **trabalho, das 08:00 às 14:00, de segunda a sábado**. Academia, estudos e os demais blocos da rotina-base não acontecem em horário fixo. A usuária aprovou trocar os blocos "por outra configuração":
+    - **âncoras** são só o trabalho e os **compromissos** com data e hora (guardados na agenda por data, `scheduled_items` com origem `compromisso`); o resto do dia é tempo livre, sem blocos;
+    - a **capacidade do dia** é quanto desse tempo livre ela quer usar: folga, leve, normal ou cheio (minutos de cada nível editáveis em Rotinas). Não é o total de horas livres;
+    - o **plano do dia** é uma lista curta tirada da fila (`tasks.planned_for`), com horário opcional. O que passou da data sem ser feito vai para **"decidir"** (hoje, amanhã, fila, feito ou cancelar), sem voltar sozinho;
+    - **hábitos** viram metas da semana (ex.: academia 3×), sem horário, marcados por dia;
+    - **casa e plantas** aparecem no Hoje quando vencem (pelos dias da semana de cada atividade). Uma pendência atrasada aparece uma vez só, sem acumular;
+    - os blocos antigos foram **desativados**, não apagados: os três perfis antigos ficaram sem dias e um perfil novo, "Semana flexível", cobre os 7 dias. Voltar atrás é reatribuir os dias e reativar os blocos.
+71. **Visual aplicado ao app (entrega 1.2):** paleta do prompt mestre e fonte Figtree; barra lateral escura agrupada por núcleo no computador e barra inferior com captura no centro no celular. A busca entra na 1.4: não aparece botão de busca antes de ela funcionar.
+
+72. **Ordem de entrega após a Fase 1.2** (combinada com a usuária em 04/12): (1) rotina por capacidade e Hoje novo; (2) planejamento da semana por capacidade, que substitui o ritual de 4 passos (ele dependia dos blocos desativados); (3) captura universal e notas; (4) Visão geral, registro de humor e busca `Ctrl/Cmd+K`.
+73. **Hábitos iniciais** (ajustáveis em Rotinas): "Páginas matinais" 5× por semana (no app, o bloco de fim de semana estava desligado) e "Academia / exercício" 3× por semana. O 3× é **hipótese de partida**: a usuária disse que a academia não tem horário fixo, mas não disse a frequência.
+74. **A rotina-base continua no cadastro de contas novas** (só existe a conta da usuária e os cadastros estão fechados). Ela serve aos testes de banco. Se um dia abrir cadastro, o padrão passa a ser a configuração flexível.
+75. **Notas e captura (entrega 1.5, aplica as decisões 64 e 68):**
+    - tabela `notes` com quatro tipos: nota, ideia, link (com endereço) e pensamento. O corpo é Markdown, editado com salvamento automático e exportado como `.md`;
+    - as **ideias viraram notas do tipo "ideia"** (dados copiados na migração). A aba "Ideias" de Tarefas leva para `/notas?tipo=ideia`. A tabela `ideas` fica só como histórico, sem uso no app;
+    - **ligações** (`links`) entre nota, tarefa e projeto valem nos dois sentidos. O par é gravado numa ordem fixa, então não há ligação duplicada invertida. Ligações somem junto com o registro apagado (gatilho) e só ligam registros da própria conta;
+    - "virar tarefa" e "virar projeto" a partir de uma nota criam o registro e já deixam ligado à nota, que continua guardada;
+    - a triagem ganhou **"manter como nota"** e **"arquivar"**. Arquivados ficam visíveis no fim da Caixa de entrada e podem voltar para a triagem;
+    - a captura rápida ganhou o modo **Nota** (com tipo escolhível; se o texto for um endereço web, vira link). A entrada livre continua indo para a Caixa de entrada;
+    - anexos (foto e arquivo) ficam para depois, com o Storage.
+76. **Visão geral, humor e busca (entregas 1.3 e 1.4, desenho do protótipo aprovado):**
+    - a **Visão geral** (`/visao-geral`) vira a tela inicial: o endereço raiz e a entrada levam para ela. O Hoje continua sendo a tela de operar o dia. No celular, a barra inferior fica como no protótipo: Início, Hoje, captura, Notas e Mais;
+    - todos os cartões usam dados reais:
+      - **Agora**: o que está acontecendo e o que vem depois;
+      - **Foco da semana**: minutos, sessões e interrupções das sessões de foco;
+      - **Pede a sua atenção**: o que está em "decidir", prazos em até 3 dias, lembretes de hoje e casa atrasada;
+      - **Como está o dia?**: o registro de humor;
+      - **Em andamento**: projetos ativos com o progresso dos passos;
+      - **Tarefas de hoje**: o plano do dia, com marcar feito;
+      - **Capturas recentes**: últimas notas e itens da caixa;
+      - **minicalendário**: dias com compromisso ou tarefa planejada;
+      - **Linha do dia**: capacidade, âncoras e tarefas com horário;
+    - **humor**: tabela `mood_logs` com um registro por dia e cinco rostinhos (pesado, cansativo, ok, bom, ótimo), mais uma nota opcional. Escolher de novo troca o do dia. O app não diagnostica nem apresenta correlação como causa (decisão 62). Vários registros no mesmo dia ficam para a Fase 4, se ela quiser;
+    - **busca `Ctrl/Cmd+K`** no Postgres, sem acento (`unaccent`):
+      - prefixo pela configuração `simple`, para achar enquanto digita;
+      - radical pela configuração `portuguese`, para singular e plural;
+      - coluna gerada `busca` em notas, tarefas, projetos e lembretes;
+      - a função `buscar` respeita o RLS (cada conta só acha o que é seu);
+      - a janela também lista telas e ações rápidas. O botão de busca aparece no topo (decisão 71: só agora, porque funciona).
+
+77. **Bloco livre no Foco** (04/12/2026, pedido da usuária). Para saídas e afazeres juntos (ex.: devolver produto e ir ao mercado no mesmo caminho), que não cabem num Pomodoro:
+    - na Execução, o modo **Bloco livre** deixa escolher várias tarefas (até 10) e começa um **cronômetro que conta para cima**, sem hora para acabar;
+    - durante o bloco, cada tarefa é marcada quando termina; aparece um aviso discreto do próximo compromisso ou trabalho do dia (sem alarme);
+    - **Voltei** encerra: as marcadas ficam concluídas e as outras continuam na fila como estavam;
+    - tabela `free_blocks` (no máximo um bloco aberto, e nunca junto com uma sessão de foco). Ao encerrar, o tempo é dividido em partes iguais entre as tarefas, como sessões do tipo `livre` em `task_sessions`, para o tempo de cada tarefa ficar registrado;
+    - **não conta como foco**: o cartão Foco da semana e o total de foco do dia ignoram sessões `livre`. O bloco aparece no histórico do dia, separado;
+    - limite de 12 horas por bloco, para um bloco esquecido aberto não virar um dia inteiro;
+    - fora por enquanto (decisão da usuária): agrupar tarefas no planejamento e um "volto por volta de".
+
+## Lacunas abertas
 
 - ~~Tarefas domésticas sem bloco de tema `casa`~~: resolvido na decisão 36.
-- **Energia 5 ("muito alta") sem horário.** Nenhuma faixa da curva tem energia 5, então tarefas com essa exigência nunca encaixariam. Opções: elevar alguma faixa (ex.: 09:30–11:00) ou limitar a energia exigida a 4.
+- ~~Energia 5 sem horário~~: resolvido na decisão 58.
+- ~~"Humor" nas referências visuais~~: é registro de humor (referência 3 e prompt mestre). Resolvido na decisão 62.
+- ~~Acesso de gerenciamento ao Supabase~~: token renovado pela usuária em 04/12.

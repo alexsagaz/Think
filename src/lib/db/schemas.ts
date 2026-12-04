@@ -253,6 +253,10 @@ export const taskRowSchema = z
     status: z.enum(TASK_STATUSES),
     times_postponed: z.number().int(),
     queued_at: z.string(),
+    planned_for: isoDate.nullable().optional(),
+    planned_time: z.string().nullable().optional(),
+    plan_position: z.number().int().optional(),
+    completed_at: z.string().nullable().optional(),
     task_sessions: z.array(z.object({ minutes: z.number().int() })).optional(),
   })
   .transform(
@@ -273,6 +277,10 @@ export const taskRowSchema = z
       timesPostponed: r.times_postponed,
       queuedAt: r.queued_at,
       doneMin: (r.task_sessions ?? []).reduce((s, x) => s + x.minutes, 0),
+      plannedFor: r.planned_for ?? null,
+      plannedTime: r.planned_time ? r.planned_time.slice(0, 5) : null,
+      planPosition: r.plan_position ?? 0,
+      completedAt: r.completed_at ?? null,
     }),
   );
 

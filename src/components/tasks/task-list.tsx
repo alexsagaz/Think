@@ -1,8 +1,7 @@
 "use client";
 
 import { CalendarPlus, Check, Pencil, Plus, Trash2 } from "lucide-react";
-import { useMemo, useState, useTransition } from "react";
-import { toast } from "sonner";
+import { useMemo, useState } from "react";
 import { deleteTaskAction, setTaskStatusAction } from "@/app/(app)/task-actions";
 import { AreaDot } from "@/components/areas/area-ui";
 import type { AreaView } from "@/components/calendar/types";
@@ -10,17 +9,18 @@ import type { TaskView } from "@/components/day/types";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Project } from "@/lib/db/schemas";
-import { ENERGY_LABEL, formatMinutes, PRIORITY_LABEL } from "@/lib/labels";
+import { ENERGY_LABEL, formatShortDate, formatMinutes, PRIORITY_LABEL } from "@/lib/labels";
 import { isIncomplete, remainingMinutes } from "@/lib/scheduler/fit";
-import { diffDays } from "@/lib/scheduler/time";
+import { diffDays, localPartsOf } from "@/lib/scheduler/time";
 import { cn } from "@/lib/utils";
+import { useOptimisticList } from "@/lib/client/use-optimistic-list";
 import { AllocateDialog } from "./allocate-dialog";
 import { TaskFormDialog } from "./task-form-dialog";
 
 type Tab = "fila" | "agendadas" | "concluidas";
 type Sort = "prazo" | "prioridade" | "recentes";
 
-export function TaskList({ tasks, projects, areas, today }: { tasks: TaskView[]; projects: Project[]; areas: AreaView[]; today: string }) {
+export function TaskList({ tasks: serverTasks, projects, areas, today }: { tasks: TaskView[]; projects: Project[]; areas: AreaView[]; today: string }) {
   const [tab, setTab] = useState<Tab>("fila");
   const [theme, setTheme] = useState("todos");
   const [project, setProject] = useState("todos");
@@ -28,7 +28,8 @@ export function TaskList({ tasks, projects, areas, today }: { tasks: TaskView[];
   const [editing, setEditing] = useState<TaskView | null | "new">(null);
   const [allocating, setAllocating] = useState<TaskView | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  // Resposta imediata: concluir, voltar e excluir mudam a lista na hora (decisão 53).
+  const { items: tasks, isPending, mutate } = useOptimisticList(serverTasks);
 
   const counts = useMemo(
     () => ({
@@ -52,12 +53,6 @@ export function TaskList({ tasks, projects, areas, today }: { tasks: TaskView[];
       });
   }, [tasks, tab, theme, project, sort]);
 
-  const act = (fn: () => Promise<{ ok: boolean; message?: string; error?: string }>) =>
-    start(async () => {
-      const r = await fn();
-      if (r.ok) toast.success(r.message ?? "Feito.");
-      else toast.error(r.error ?? "Não foi possível concluir.");
-    });
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
@@ -113,7 +108,7 @@ export function TaskList({ tasks, projects, areas, today }: { tasks: TaskView[];
       ) : (
         <ul className="divide-y rounded-lg border bg-card">
           {shown.map((t) => {
-            const days = t.deadlineAt ? diffDays(today, t.deadlineAt.slice(0, 10)) : null;
+            const days = t.deadlineAt ? diffDays(today, localPartsOf(t.deadlineAt).date) : null;
             const incomplete = isIncomplete(t);
             return (
               <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
@@ -129,6 +124,7 @@ export function TaskList({ tasks, projects, areas, today }: { tasks: TaskView[];
                         t.energyLevel ? `energia ${ENERGY_LABEL[t.energyLevel].toLowerCase()}` : null,
                         t.estimatedMin ? (t.doneMin ? `faltam ${formatMinutes(remainingMinutes(t))}` : formatMinutes(t.estimatedMin)) : null,
                         t.timesPostponed ? `voltou ${t.timesPostponed}x` : null,
+                        t.plannedFor && t.status !== "concluida" ? (t.plannedFor === today ? "no plano de hoje" : `planejada p/ ${formatShortDate(t.plannedFor)}`) : null,
                       ]
                         .filter(Boolean)
                         .join(" · ")}
@@ -143,16 +139,16 @@ export function TaskList({ tasks, projects, areas, today }: { tasks: TaskView[];
                 )}
                 <span className="flex items-center gap-0.5">
                   {t.status === "na_fila" && (
-                    <Button size="icon-sm" variant="ghost" aria-label={`Encaixar ${t.title}`} title="Encaixar num bloco" onClick={() => setAllocating(t)}>
+                    <Button size="icon-sm" variant="ghost" aria-label={`Planejar ${t.title}`} title="Planejar para um dia" onClick={() => setAllocating(t)}>
                       <CalendarPlus />
                     </Button>
                   )}
                   {t.status !== "concluida" ? (
-                    <Button size="icon-sm" variant="ghost" aria-label={`Concluir ${t.title}`} title="Concluir" disabled={pending} onClick={() => act(() => setTaskStatusAction({ taskId: t.id, status: "concluida" }))}>
+                    <Button size="icon-sm" variant="ghost" aria-label={`Concluir ${t.title}`} title="Concluir" disabled={isPending(t.id)} onClick={() => mutate({ id: t.id, change: { status: "concluida" } }, () => setTaskStatusAction({ taskId: t.id, status: "concluida" }))}>
                       <Check />
                     </Button>
                   ) : (
-                    <Button size="sm" variant="ghost" disabled={pending} onClick={() => act(() => setTaskStatusAction({ taskId: t.id, status: "na_fila" }))}>
+                    <Button size="sm" variant="ghost" disabled={isPending(t.id)} onClick={() => mutate({ id: t.id, change: { status: "na_fila" } }, () => setTaskStatusAction({ taskId: t.id, status: "na_fila" }))}>
                       Reabrir
                     </Button>
                   )}
@@ -160,7 +156,7 @@ export function TaskList({ tasks, projects, areas, today }: { tasks: TaskView[];
                     <Pencil />
                   </Button>
                   {confirmDelete === t.id ? (
-                    <Button size="sm" variant="destructive" disabled={pending} onClick={() => act(() => deleteTaskAction({ taskId: t.id }))}>
+                    <Button size="sm" variant="destructive" disabled={isPending(t.id)} onClick={() => mutate({ id: t.id, remove: true }, () => deleteTaskAction({ taskId: t.id }), "Tarefa excluída.")}>
                       Excluir?
                     </Button>
                   ) : (
@@ -182,7 +178,7 @@ export function TaskList({ tasks, projects, areas, today }: { tasks: TaskView[];
         projects={projects}
         areas={areas}
       />
-      <AllocateDialog task={allocating} today={today} onClose={() => setAllocating(null)} />
+      <AllocateDialog key={allocating?.id ?? "none"} task={allocating} today={today} onClose={() => setAllocating(null)} />
     </div>
   );
 }

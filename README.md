@@ -2,13 +2,13 @@
 
 Aplicação web pessoal para ver e ajustar uma rotina semanal com perfis (dias úteis, quinta-feira com arte-terapia, fim de semana leve). Ela também organiza tarefas, projetos, ideias, compras e lembretes por áreas da vida, e tem rituais de planejamento da semana e do dia.
 
-**Estado atual: Fase 2A.2 concluída** (redesenho: áreas, captura com triagem, projetos e rituais de planejamento). O que já existe e o que falta está em [`PROGRESS.md`](PROGRESS.md), e as decisões técnicas estão em [`docs/decisoes-arquitetura.md`](docs/decisoes-arquitetura.md).
+**Estado atual: Personal OS — Etapa 1A** (performance, aba Execução com Pomodoro 45/15 e importação dos dados reais). O que já existe e o que falta está em [`PROGRESS.md`](PROGRESS.md), e as decisões técnicas estão em [`docs/decisoes-arquitetura.md`](docs/decisoes-arquitetura.md).
 
 ## Como acessar (uso diário)
 
 Abra **<https://rotina-lemon-two.vercel.app>** no computador ou no celular e entre com o seu e-mail e senha. Para usar no celular como um app, adicione a página à tela inicial pelo menu do navegador.
 
-**Navegação:** Hoje · Calendário · Entrada (caixa de entrada e triagem) · Tarefas e projetos (com Ideias, Compras e Lembretes) · Rotinas (com Áreas) · Planejamento (com Comprometimento).
+**Navegação:** Hoje · Calendário · Entrada (caixa de entrada e triagem) · Tarefas e projetos (com Ideias, Compras e Lembretes) · Execução (foco 45/15) · Rotinas (com Áreas) · Planejamento (com Comprometimento).
 
 **Captura:** use a barra do topo (ou a tecla **N**, ou o botão flutuante no celular).
 - **Entrada livre:** manda o texto para a Caixa de entrada, para triar depois.
@@ -46,6 +46,7 @@ Next.js 16 (App Router) · TypeScript (strict) · Tailwind CSS 4 · shadcn/ui ·
    5. `supabase/migrations/20261127000001_casa_manha.sql`
    6. `supabase/migrations/20261127000002_areas_captura.sql`
    7. `supabase/migrations/20261127000003_foco_semana.sql`
+   8. `supabase/migrations/20261129000001_personal_os_1a.sql`
 
    Quem usa a CLI do Supabase pode fazer o mesmo com `supabase link` e `supabase db push`. **Não** aplique `supabase/tests/auth-shim.sql`: ele existe só para os testes locais.
 4. **Configure a autenticação.** Em *Authentication → URL Configuration*:

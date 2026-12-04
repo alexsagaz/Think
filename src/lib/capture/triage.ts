@@ -14,22 +14,26 @@ const optText = (max: number) =>
     .transform((v) => (v ? v : null));
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida.");
 
-export const TRIAGE_TYPES = ["tarefa", "projeto", "ideia", "lembrete", "compra", "descartar"] as const;
+export const TRIAGE_TYPES = ["tarefa", "projeto", "ideia", "nota", "lembrete", "compra", "arquivar", "descartar"] as const;
 export type TriageKind = (typeof TRIAGE_TYPES)[number];
 
 export const TRIAGE_LABEL: Record<TriageKind, string> = {
   tarefa: "Tarefa",
   projeto: "Projeto",
   ideia: "Ideia",
+  nota: "Nota",
   lembrete: "Lembrete",
   compra: "Compra",
+  arquivar: "Arquivar",
   descartar: "Descartar",
 };
 
 export const triageSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("descartar"), itemId: z.uuid() }),
+  z.object({ type: z.literal("arquivar"), itemId: z.uuid() }),
   z.object({ type: z.literal("compra"), itemId: z.uuid(), title: optText(200) }),
-  z.object({ type: z.literal("ideia"), itemId: z.uuid(), title: optText(300), areaId: z.uuid().nullable() }),
+  z.object({ type: z.literal("ideia"), itemId: z.uuid(), title: optText(200), areaId: z.uuid().nullable() }),
+  z.object({ type: z.literal("nota"), itemId: z.uuid(), title: optText(200), areaId: z.uuid().nullable() }),
   z.object({
     type: z.literal("lembrete"),
     itemId: z.uuid(),

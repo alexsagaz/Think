@@ -11,7 +11,7 @@ export default async function EntrarPage({ searchParams }: { searchParams: Promi
   await connection();
   if (!getSupabaseEnv()) return <ConfigNeeded />;
   const sp = await searchParams;
-  const next = sp.proximo?.startsWith("/") && !sp.proximo.startsWith("//") ? sp.proximo : "/hoje";
+  const next = sp.proximo?.startsWith("/") && !sp.proximo.startsWith("//") ? sp.proximo : "/visao-geral";
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4 py-10">

@@ -93,7 +93,7 @@ export function ProjectDetail({ project, steps, areas, today }: { project: Proje
               {s.status === "agendada" && <span className="text-xs italic text-muted-foreground">encaixado</span>}
               {s.estimatedMin ? <span className="text-xs text-muted-foreground">{formatMinutes(s.estimatedMin)}</span> : null}
               {s.status === "na_fila" && (
-                <Button size="icon-xs" variant="ghost" title="Encaixar num bloco" aria-label={`Encaixar ${s.title}`} onClick={() => setAllocating(s)}>
+                <Button size="icon-xs" variant="ghost" title="Planejar para um dia" aria-label={`Planejar ${s.title}`} onClick={() => setAllocating(s)}>
                   <CalendarPlus />
                 </Button>
               )}
@@ -112,7 +112,7 @@ export function ProjectDetail({ project, steps, areas, today }: { project: Proje
           <Button type="submit" variant="outline" disabled={pending || !newStep.trim()}>Adicionar</Button>
         </form>
       </section>
-      <AllocateDialog task={allocating} today={today} onClose={() => setAllocating(null)} />
+      <AllocateDialog key={allocating?.id ?? "none"} task={allocating} today={today} onClose={() => setAllocating(null)} />
     </div>
   );
 }

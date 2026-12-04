@@ -1,19 +1,20 @@
 "use client";
 
-import { FolderPlus, Inbox, Lightbulb, ListTodo, Plus } from "lucide-react";
+import { FolderPlus, Inbox, Lightbulb, ListTodo, NotebookPen } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { addInboxAction } from "@/app/(app)/capture-actions";
+import { OPEN_CAPTURE_EVENT } from "@/components/app/app-nav";
 import type { AreaView } from "@/components/calendar/types";
 import { TaskFormDialog } from "@/components/tasks/task-form-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import type { Project } from "@/lib/db/schemas";
-import { IdeaFormDialog } from "./idea-form-dialog";
+import { NoteFormDialog } from "@/components/notes/note-form-dialog";
 import { ProjectFormDialog } from "./project-form-dialog";
 
-type Mode = null | "tarefa" | "projeto" | "ideia";
+type Mode = null | "tarefa" | "projeto" | "ideia" | "nota";
 
 function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
@@ -21,14 +22,14 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 /**
- * Captura em quatro modos: entrada livre (vai para a Caixa de entrada, sem decidir nada)
- * ou direto como tarefa, projeto ou ideia.
+ * Captura em cinco modos: entrada livre (vai para a Caixa de entrada, sem decidir nada)
+ * ou direto como tarefa, projeto, ideia ou nota (decisão 75; um endereço web vira link).
  */
 export function CaptureBar({ areas, projects }: { areas: AreaView[]; projects: Project[] }) {
   const [text, setText] = useState("");
   const [mode, setMode] = useState<Mode>(null);
   const [sheet, setSheet] = useState(false);
-  const [pending, start] = useTransition();
+  const [, start] = useTransition();
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -39,8 +40,13 @@ export function CaptureBar({ areas, projects }: { areas: AreaView[]; projects: P
       if (window.matchMedia("(min-width: 768px)").matches) inputRef.current?.focus();
       else setSheet(true);
     };
+    const onOpen = () => setSheet(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(OPEN_CAPTURE_EVENT, onOpen);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(OPEN_CAPTURE_EVENT, onOpen);
+    };
   }, []);
 
   const free = () => {
@@ -52,10 +58,11 @@ export function CaptureBar({ areas, projects }: { areas: AreaView[]; projects: P
     // Limpa na hora (o que for digitado em seguida não é apagado); devolve o texto se falhar.
     setText("");
     setSheet(false);
+    // Confirma na hora (decisão 53); se o servidor falhar, avisa e devolve o texto.
+    toast.success("Guardado na Caixa de entrada.");
     start(async () => {
       const r = await addInboxAction({ text: t });
-      if (r.ok) toast.success(r.message ?? "Guardado.");
-      else {
+      if (!r.ok) {
         setText((cur) => (cur ? cur : t));
         toast.error(r.error ?? "Não foi possível guardar.");
       }
@@ -76,7 +83,7 @@ export function CaptureBar({ areas, projects }: { areas: AreaView[]; projects: P
 
   const buttons = (
     <div className="flex flex-wrap gap-1">
-      <Button type="button" size="sm" onClick={free} disabled={pending} title="Guardar na Caixa de entrada (Enter)">
+      <Button type="button" size="sm" onClick={free} title="Guardar na Caixa de entrada (Enter)" className="bg-framboesa text-white hover:bg-framboesa/90">
         <Inbox /> Entrada livre
       </Button>
       <Button type="button" size="sm" variant="outline" onClick={() => open("tarefa")}>
@@ -87,6 +94,9 @@ export function CaptureBar({ areas, projects }: { areas: AreaView[]; projects: P
       </Button>
       <Button type="button" size="sm" variant="outline" onClick={() => open("ideia")}>
         <Lightbulb /> Ideia
+      </Button>
+      <Button type="button" size="sm" variant="outline" onClick={() => open("nota")}>
+        <NotebookPen /> Nota
       </Button>
     </div>
   );
@@ -112,28 +122,25 @@ export function CaptureBar({ areas, projects }: { areas: AreaView[]; projects: P
 
   return (
     <>
-      <div className="mx-auto hidden max-w-7xl items-center gap-2 px-4 pb-2.5 md:flex">
-        {field("min-h-9 flex-1 resize-none bg-card py-1.5 font-serif text-base")}
+      <div className="hidden items-center gap-2 py-1.5 md:flex">
+        {field("min-h-10 flex-1 resize-none rounded-full border-2 bg-card px-5 py-2 text-base")}
         {buttons}
       </div>
 
-      <Button size="icon-lg" className="fixed right-4 bottom-20 z-40 rounded-full shadow-lg md:hidden" onClick={() => setSheet(true)} aria-label="Capturar">
-        <Plus />
-      </Button>
       <Dialog open={sheet} onOpenChange={setSheet}>
         <DialogContent className="top-[30%] sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Capturar</DialogTitle>
-            <DialogDescription>Escreva e escolha: entrada livre (decide depois) ou já como tarefa, projeto ou ideia.</DialogDescription>
+            <DialogDescription>Escreva e escolha: entrada livre (decide depois) ou já como tarefa, projeto, ideia ou nota.</DialogDescription>
           </DialogHeader>
-          {field("min-h-20 bg-card font-serif text-base")}
+          {field("min-h-20 rounded-2xl bg-card text-base")}
           {buttons}
         </DialogContent>
       </Dialog>
 
       <TaskFormDialog open={mode === "tarefa"} onOpenChange={done} task={null} projects={projects} areas={areas} initialTitle={text} />
       <ProjectFormDialog open={mode === "projeto"} onOpenChange={done} areas={areas} initialName={text} />
-      <IdeaFormDialog open={mode === "ideia"} onOpenChange={done} areas={areas} initialTitle={text} />
+      <NoteFormDialog open={mode === "ideia" || mode === "nota"} onOpenChange={done} areas={areas} initialText={text} initialKind={mode === "ideia" ? "ideia" : "nota"} />
     </>
   );
 }

@@ -166,7 +166,11 @@ export async function registerExecution(
   if (error) throw toDbError("Registrar", error);
 }
 
-export async function returnOverdueTasks(db: SupabaseClient, today: string): Promise<void> {
-  const { error } = await db.rpc("devolver_tarefas_vencidas", { p_today: today });
+/**
+ * Devolve para a fila as tarefas cujos encaixes ficaram todos no passado.
+ * Roda no máximo uma vez por dia (trava em `user_preferences`, decisão 53).
+ */
+export async function dailyMaintenance(db: SupabaseClient, today: string): Promise<void> {
+  const { error } = await db.rpc("manutencao_diaria", { p_today: today });
   if (error) throw toDbError("Atualizar fila", error);
 }

@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Project } from "@/lib/db/schemas";
 import { ENERGY_LABEL, PRIORITY_LABEL } from "@/lib/labels";
 import { ENERGY_LEVELS } from "@/lib/scheduler/types";
+import { localPartsOf } from "@/lib/scheduler/time";
 
 interface FormState {
   title: string;
@@ -41,7 +42,7 @@ function initial(task: TaskView | null, initialTitle = "", projectId: string | n
     priority: String(task?.priority ?? 3),
     energy: task?.energyLevel ? String(task.energyLevel) : "none",
     minutes: task?.estimatedMin ? String(task.estimatedMin) : "",
-    deadline: task?.deadlineAt ? task.deadlineAt.slice(0, 10) : "",
+    deadline: task?.deadlineAt ? localPartsOf(task.deadlineAt).date : "",
     divisible: task?.divisibility === "divisivel",
     minSession: task?.minSessionMin ? String(task.minSessionMin) : "",
   };
