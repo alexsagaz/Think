@@ -1,16 +1,14 @@
-import { LogOut } from "lucide-react";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { AppNav, BottomNav } from "@/components/app/app-nav";
+import { BottomNav, Logo, SideNav } from "@/components/app/app-nav";
 import { CaptureBar } from "@/components/capture/capture-bar";
 import { toAreaView } from "@/lib/calendar/views";
 import { countInbox } from "@/lib/db/capture";
 import { loadAreas } from "@/lib/db/routine";
 import { listProjects } from "@/lib/db/tasks";
 import { ConfigNeeded } from "@/components/app/config-needed";
-import { Button } from "@/components/ui/button";
 import { getAppContext } from "@/lib/app-context";
 import { timed } from "@/lib/perf/timing";
-import { signOutAction } from "../entrar/actions";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await getAppContext();
@@ -21,25 +19,23 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   );
 
   return (
-    <div className="min-h-dvh">
-      <header className="sticky top-0 z-40 border-b bg-background">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
-          <span className="font-serif text-xl italic">Rotina</span>
-          <AppNav inboxCount={inboxCount} />
-          <form action={signOutAction} className="ml-auto flex items-center gap-2">
-            <span className="hidden text-xs text-muted-foreground sm:inline">{ctx.user.email}</span>
-            <Button type="submit" variant="ghost" size="sm" aria-label="Sair">
-              <LogOut className="size-4" aria-hidden />
-              <span className="hidden sm:inline">Sair</span>
-            </Button>
-          </form>
-        </div>
-        <CaptureBar areas={areas.filter((a) => !a.archived).map(toAreaView)} projects={projects} />
-      </header>
-      <main className="mx-auto max-w-7xl px-4 pt-5 pb-24 md:pb-8">
-        {children}
-      </main>
-      <BottomNav inboxCount={inboxCount} />
+    <div className="mx-auto flex min-h-dvh max-w-[1600px] gap-5 p-3">
+      <Suspense fallback={<div className="hidden w-64 shrink-0 lg:block" />}>
+        <SideNav inboxCount={inboxCount} email={ctx.user.email} />
+      </Suspense>
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-30 -mx-3 bg-background/95 px-3 pt-1 backdrop-blur lg:mx-0 lg:px-0">
+          <div className="flex items-center gap-2 py-1 lg:hidden">
+            <Logo className="size-7" />
+            <span className="text-lg font-extrabold tracking-tight">meu OS</span>
+          </div>
+          <CaptureBar areas={areas.filter((a) => !a.archived).map(toAreaView)} projects={projects} />
+        </header>
+        <main className="pt-4 pb-28 lg:pb-8">{children}</main>
+      </div>
+      <Suspense fallback={null}>
+        <BottomNav inboxCount={inboxCount} />
+      </Suspense>
     </div>
   );
 }

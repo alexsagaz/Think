@@ -221,9 +221,18 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
     - busca de texto do Postgres, em português e sem acento.
 69. **Arquivos locais:** o app é a fonte da verdade. Importação por upload, exportação em zip `.md` e leitura do acervo do Drive na Fase 7. A File System Access API não é usada como base: só funciona no Chrome e no Edge e pede permissão a cada sessão.
 
+70. **Rotina real (04/12/2026, fato informado pela usuária):** o único compromisso fixo hoje é o **trabalho, das 08:00 às 14:00**. Academia, estudos e os demais blocos da rotina-base não acontecem em horário fixo. Isso muda a base do planejamento (Fase 2). Proposta, que aguarda o ok da usuária:
+    - **âncoras** são só o trabalho e os compromissos com data e hora; o resto do dia é tempo livre, sem blocos;
+    - a **capacidade do dia** é quanto desse tempo livre ela quer usar (dia leve, normal ou cheio), e não o total de horas livres;
+    - o **plano do dia** é uma lista curta tirada da fila, com horário opcional;
+    - **hábitos** viram metas flexíveis da semana (ex.: academia 3×), sem horário;
+    - **casa e plantas** viram tarefas recorrentes que aparecem quando vencem;
+    - os blocos atuais são **desativados** (o que é reversível), e não apagados.
+71. **Visual aplicado ao app (entrega 1.2):** paleta do prompt mestre e fonte Figtree; barra lateral escura agrupada por núcleo no computador e barra inferior com captura no centro no celular. A busca entra na 1.4: não aparece botão de busca antes de ela funcionar.
+
 ## Lacunas abertas
 
 - ~~Tarefas domésticas sem bloco de tema `casa`~~: resolvido na decisão 36.
 - ~~Energia 5 sem horário~~: resolvido na decisão 58.
 - ~~"Humor" nas referências visuais~~: é registro de humor (referência 3 e prompt mestre). Resolvido na decisão 62.
-- **Acesso de gerenciamento ao Supabase:** o token salvo no ambiente de desenvolvimento está inválido desde 04/12. Sem ele não é possível aplicar migrations.
+- ~~Acesso de gerenciamento ao Supabase~~: token renovado pela usuária em 04/12.

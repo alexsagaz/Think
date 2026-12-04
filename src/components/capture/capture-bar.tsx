@@ -1,9 +1,10 @@
 "use client";
 
-import { FolderPlus, Inbox, Lightbulb, ListTodo, Plus } from "lucide-react";
+import { FolderPlus, Inbox, Lightbulb, ListTodo } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { addInboxAction } from "@/app/(app)/capture-actions";
+import { OPEN_CAPTURE_EVENT } from "@/components/app/app-nav";
 import type { AreaView } from "@/components/calendar/types";
 import { TaskFormDialog } from "@/components/tasks/task-form-dialog";
 import { Button } from "@/components/ui/button";
@@ -39,8 +40,13 @@ export function CaptureBar({ areas, projects }: { areas: AreaView[]; projects: P
       if (window.matchMedia("(min-width: 768px)").matches) inputRef.current?.focus();
       else setSheet(true);
     };
+    const onOpen = () => setSheet(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(OPEN_CAPTURE_EVENT, onOpen);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(OPEN_CAPTURE_EVENT, onOpen);
+    };
   }, []);
 
   const free = () => {
@@ -77,7 +83,7 @@ export function CaptureBar({ areas, projects }: { areas: AreaView[]; projects: P
 
   const buttons = (
     <div className="flex flex-wrap gap-1">
-      <Button type="button" size="sm" onClick={free} title="Guardar na Caixa de entrada (Enter)">
+      <Button type="button" size="sm" onClick={free} title="Guardar na Caixa de entrada (Enter)" className="bg-framboesa text-white hover:bg-framboesa/90">
         <Inbox /> Entrada livre
       </Button>
       <Button type="button" size="sm" variant="outline" onClick={() => open("tarefa")}>
@@ -113,21 +119,18 @@ export function CaptureBar({ areas, projects }: { areas: AreaView[]; projects: P
 
   return (
     <>
-      <div className="mx-auto hidden max-w-7xl items-center gap-2 px-4 pb-2.5 md:flex">
-        {field("min-h-9 flex-1 resize-none bg-card py-1.5 font-serif text-base")}
+      <div className="hidden items-center gap-2 py-1.5 md:flex">
+        {field("min-h-10 flex-1 resize-none rounded-full border-2 bg-card px-5 py-2 text-base")}
         {buttons}
       </div>
 
-      <Button size="icon-lg" className="fixed right-4 bottom-20 z-40 rounded-full shadow-lg md:hidden" onClick={() => setSheet(true)} aria-label="Capturar">
-        <Plus />
-      </Button>
       <Dialog open={sheet} onOpenChange={setSheet}>
         <DialogContent className="top-[30%] sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Capturar</DialogTitle>
             <DialogDescription>Escreva e escolha: entrada livre (decide depois) ou já como tarefa, projeto ou ideia.</DialogDescription>
           </DialogHeader>
-          {field("min-h-20 bg-card font-serif text-base")}
+          {field("min-h-20 rounded-2xl bg-card text-base")}
           {buttons}
         </DialogContent>
       </Dialog>

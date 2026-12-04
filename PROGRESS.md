@@ -112,15 +112,19 @@
   - protótipo primeiro, mas com pressa para ter o app pronto (decisão 67).
 
 ## Personal OS — Fase 1: estrutura e visual (em andamento)
-- **1.1 Protótipo navegável** (página à parte, sem mexer no app), para validar a direção visual.
-- Depois do ok:
-  - **1.2** cores e barra lateral nas telas atuais;
+- **1.1 Protótipo navegável** ✅ aprovado pela usuária ("perfeito, segue").
+- **1.2 Visual no app** ✅ (04/12):
+  - paleta nova, fonte Figtree e botões e cartões arredondados;
+  - barra lateral escura agrupada no computador;
+  - barra inferior no celular com a captura no centro e o menu "Mais".
+  - Testes: tsc, 98 unitários e build passaram.
+- Próximas entregas:
   - **1.3** Visão geral;
   - **1.4** busca `Ctrl/Cmd+K`;
   - **1.5** captura universal com anexos, ligações e nota simples.
 
 **Pendências reais**
-- **Token de gerenciamento do Supabase**, necessário para aplicar migrations (está inválido).
+- ~~Token de gerenciamento do Supabase~~: renovado pela usuária em 04/12.
 - Chaves da API (Anthropic ou Gemini) e projeto no Google Cloud: só na Fase 7.
 
 ## Próximas fases
