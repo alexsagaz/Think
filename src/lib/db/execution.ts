@@ -157,6 +157,7 @@ export async function listSessionsSince(db: SupabaseClient, sinceIso: string): P
     .from("task_sessions")
     .select(SESSION_COLUMNS)
     .gte("started_at", sinceIso)
+    .eq("kind", "foco")
     .not("ended_at", "is", null)
     .order("started_at", { ascending: false });
   if (error) throw toDbError("Carregar sessões", error);
@@ -191,4 +192,95 @@ export async function saveTaskSteps(db: SupabaseClient, taskId: string, steps: S
   const { data, error } = await db.from("tasks").update({ steps }).eq("id", taskId).select("id");
   if (error) throw toDbError("Salvar subpassos", error);
   if (!data?.length) throw new DbError("Tarefa não encontrada.");
+}
+
+// ---------- Bloco livre (decisão 77) ----------
+
+export const MAX_BLOCK_TASKS = 10;
+
+export interface FreeBlock {
+  id: string;
+  startedAt: string;
+  endedAt: string | null;
+  minutes: number;
+  taskIds: string[];
+  doneIds: string[];
+  notes: string | null;
+}
+
+const blockRow = z
+  .object({
+    id: z.uuid(),
+    started_at: z.string(),
+    ended_at: z.string().nullable(),
+    minutes: z.number().int(),
+    task_ids: z.array(z.uuid()),
+    done_ids: z.array(z.uuid()),
+    notes: z.string().nullable(),
+  })
+  .transform(
+    (r): FreeBlock => ({
+      id: r.id,
+      startedAt: r.started_at,
+      endedAt: r.ended_at,
+      minutes: r.minutes,
+      taskIds: r.task_ids,
+      doneIds: r.done_ids,
+      notes: r.notes,
+    }),
+  );
+
+const BLOCK_COLUMNS = "id, started_at, ended_at, minutes, task_ids, done_ids, notes";
+
+/** Bloco livre em andamento (no máximo um) ou `null`. */
+export async function loadOpenBlock(db: SupabaseClient): Promise<FreeBlock | null> {
+  const { data, error } = await db.from("free_blocks").select(BLOCK_COLUMNS).is("ended_at", null).maybeSingle();
+  if (error) throw toDbError("Carregar bloco livre", error);
+  return data ? blockRow.parse(data) : null;
+}
+
+/** Blocos livres encerrados desde `sinceIso`. */
+export async function listBlocksSince(db: SupabaseClient, sinceIso: string): Promise<FreeBlock[]> {
+  const { data, error } = await db
+    .from("free_blocks")
+    .select(BLOCK_COLUMNS)
+    .gte("started_at", sinceIso)
+    .not("ended_at", "is", null)
+    .order("started_at", { ascending: false });
+  if (error) throw toDbError("Carregar blocos livres", error);
+  return parse(blockRow, data, "Carregar blocos livres");
+}
+
+/** Títulos de tarefas em qualquer situação (o bloco mostra também as já concluídas). */
+export async function loadTaskTitles(db: SupabaseClient, ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await db.from("tasks").select("id, title").in("id", ids);
+  if (error) throw toDbError("Carregar tarefas do bloco", error);
+  return new Map(parse(z.object({ id: z.uuid(), title: z.string() }), data, "Carregar tarefas do bloco").map((t) => [t.id, t.title]));
+}
+
+export async function startFreeBlock(db: SupabaseClient, taskIds: string[]): Promise<string> {
+  const { data, error } = await db.rpc("iniciar_bloco_livre", { p_task_ids: taskIds });
+  if (error) throw toDbError("Começar bloco livre", error);
+  return z.uuid().parse(data);
+}
+
+/** Marca quais tarefas do bloco já foram feitas (vale ao encerrar). */
+export async function setBlockDone(db: SupabaseClient, blockId: string, doneIds: string[]): Promise<void> {
+  const { data, error } = await db.from("free_blocks").update({ done_ids: doneIds }).eq("id", blockId).is("ended_at", null).select("id");
+  if (error) throw toDbError("Marcar tarefa do bloco", error);
+  if (!data?.length) throw new DbError("Bloco não encontrado ou já encerrado.");
+}
+
+export async function finishFreeBlock(db: SupabaseClient, blockId: string, notes: string | null): Promise<number> {
+  const { data, error } = await db.rpc("encerrar_bloco_livre", { p_block_id: blockId, p_notes: notes });
+  if (error) throw toDbError("Encerrar bloco livre", error);
+  return z.number().int().parse(data);
+}
+
+/** Descarta um bloco começado por engano (só enquanto está aberto). */
+export async function discardFreeBlock(db: SupabaseClient, blockId: string): Promise<void> {
+  const { data, error } = await db.from("free_blocks").delete().eq("id", blockId).is("ended_at", null).select("id");
+  if (error) throw toDbError("Descartar bloco", error);
+  if (!data?.length) throw new DbError("Bloco não encontrado ou já encerrado.");
 }

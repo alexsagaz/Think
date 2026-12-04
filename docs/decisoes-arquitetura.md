@@ -261,6 +261,15 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
       - a função `buscar` respeita o RLS (cada conta só acha o que é seu);
       - a janela também lista telas e ações rápidas. O botão de busca aparece no topo (decisão 71: só agora, porque funciona).
 
+77. **Bloco livre no Foco** (04/12/2026, pedido da usuária). Para saídas e afazeres juntos (ex.: devolver produto e ir ao mercado no mesmo caminho), que não cabem num Pomodoro:
+    - na Execução, o modo **Bloco livre** deixa escolher várias tarefas (até 10) e começa um **cronômetro que conta para cima**, sem hora para acabar;
+    - durante o bloco, cada tarefa é marcada quando termina; aparece um aviso discreto do próximo compromisso ou trabalho do dia (sem alarme);
+    - **Voltei** encerra: as marcadas ficam concluídas e as outras continuam na fila como estavam;
+    - tabela `free_blocks` (no máximo um bloco aberto, e nunca junto com uma sessão de foco). Ao encerrar, o tempo é dividido em partes iguais entre as tarefas, como sessões do tipo `livre` em `task_sessions`, para o tempo de cada tarefa ficar registrado;
+    - **não conta como foco**: o cartão Foco da semana e o total de foco do dia ignoram sessões `livre`. O bloco aparece no histórico do dia, separado;
+    - limite de 12 horas por bloco, para um bloco esquecido aberto não virar um dia inteiro;
+    - fora por enquanto (decisão da usuária): agrupar tarefas no planejamento e um "volto por volta de".
+
 ## Lacunas abertas
 
 - ~~Tarefas domésticas sem bloco de tema `casa`~~: resolvido na decisão 36.

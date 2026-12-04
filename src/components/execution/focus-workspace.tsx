@@ -1,6 +1,6 @@
 "use client";
 
-import { Coffee, Pause, Play, Square, Trash2, X } from "lucide-react";
+import { Check, Coffee, Footprints, Pause, Play, Square, Timer, Trash2, X } from "lucide-react";
 import { startTransition, useEffect, useMemo, useOptimistic, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -15,7 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { ExecTask, FocusSession, Interruption, Step } from "@/lib/db/execution";
+import { MAX_BLOCK_TASKS, type ExecTask, type FocusSession, type Interruption, type Step } from "@/lib/db/execution";
 import { formatMinutes } from "@/lib/labels";
 import {
   breakState,
@@ -28,6 +28,10 @@ import {
 } from "@/lib/scheduler/pomodoro";
 import { formatHHMM, localPartsOf } from "@/lib/scheduler/time";
 import { cn } from "@/lib/utils";
+import { startBlockAction } from "@/app/(app)/execution-actions";
+import { FreeBlockRunning, FreeBlockSetup, PENDING_BLOCK_ID, type BlockView } from "./free-block";
+
+export type WorkMode = "pomodoro" | "livre";
 
 export interface ExecTaskView extends ExecTask {
   projectName: string | null;
@@ -115,8 +119,19 @@ export function FocusWorkspace({
   todaySessions,
   defaults,
   initialTaskId = null,
+  initialMode = "pomodoro",
+  openBlock,
+  todayBlocks,
+  anchors,
+  initialNow,
 }: {
   initialTaskId?: string | null;
+  initialMode?: WorkMode;
+  openBlock: BlockView | null;
+  todayBlocks: BlockView[];
+  /** Trabalho e compromissos de hoje, para o aviso do bloco livre. */
+  anchors: { title: string; start: number }[];
+  initialNow: number;
   tasks: ExecTaskView[];
   progress: Record<string, ProjectProgress>;
   openSession: SessionView | null;
@@ -144,6 +159,9 @@ export function FocusWorkspace({
   const [interruption, setInterruption] = useState("");
   const [filter, setFilter] = useState("");
   const originalTitle = useRef<string | null>(null);
+  const [block, setOptimisticBlock] = useOptimistic(openBlock);
+  const [mode, setMode] = useState<WorkMode>(initialMode);
+  const [picked, setPicked] = useState<string[]>(() => (initialTaskId && tasks.some((t) => t.id === initialTaskId) ? [initialTaskId] : []));
 
   // Preferências do aparelho e pausa em andamento (depois da hidratação).
   useEffect(() => {
@@ -299,6 +317,44 @@ export function FocusWorkspace({
     });
   };
 
+  const togglePick = (id: string) =>
+    setPicked((list) => {
+      if (list.includes(id)) return list.filter((x) => x !== id);
+      if (list.length >= MAX_BLOCK_TASKS) {
+        toast.error(`No máximo ${MAX_BLOCK_TASKS} tarefas por bloco.`);
+        return list;
+      }
+      return [...list, id];
+    });
+
+  const pickedTasks = picked.map((id) => tasks.find((t) => t.id === id)).filter((t): t is ExecTaskView => Boolean(t));
+
+  const startBlock = () => {
+    if (pickedTasks.length === 0) {
+      toast.error("Escolha pelo menos uma tarefa.");
+      return;
+    }
+    endBreak();
+    const chosen = pickedTasks;
+    startTransition(async () => {
+      setOptimisticBlock({
+        id: PENDING_BLOCK_ID,
+        startedAt: new Date().toISOString(),
+        endedAt: null,
+        minutes: 0,
+        taskIds: chosen.map((t) => t.id),
+        doneIds: [],
+        notes: null,
+        titles: Object.fromEntries(chosen.map((t) => [t.id, t.title])),
+      });
+      const r = await startBlockAction({ taskIds: chosen.map((t) => t.id) });
+      if (r.ok) setPicked([]);
+      else toast.error(r.error ?? "Não foi possível começar. A tela voltou ao estado anterior.");
+    });
+  };
+
+  const history = <TodayHistory sessions={todaySessions} blocks={todayBlocks} />;
+
   const { today, queue } = useMemo(() => {
     const q = filter.trim().toLowerCase();
     const match = (t: ExecTaskView) => !q || t.title.toLowerCase().includes(q) || (t.projectName ?? "").toLowerCase().includes(q);
@@ -308,9 +364,49 @@ export function FocusWorkspace({
     };
   }, [tasks, filter]);
 
+  if (block) {
+    return (
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <FreeBlockRunning key={block.id} block={block} anchors={anchors} initialNow={initialNow} onClosed={() => setOptimisticBlock(null)} />
+        <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-4">{history}</div>
+      </div>
+    );
+  }
+
+  const livre = mode === "livre" && !session;
+
+
   return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      {!session && (
+        <div role="radiogroup" aria-label="Modo" className="flex w-full max-w-sm rounded-full bg-secondary p-1 text-sm">
+          {(
+            [
+              ["pomodoro", "Pomodoro", Timer],
+              ["livre", "Bloco livre", Footprints],
+            ] as const
+          ).map(([value, label, Icon]) => (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={mode === value}
+              onClick={() => setMode(value)}
+              className={cn(
+                "flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 font-medium transition-colors",
+                mode === value ? "bg-card shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <Icon className="size-4" aria-hidden /> {label}
+            </button>
+          ))}
+        </div>
+      )}
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
       {/* Coluna da sessão */}
+      {livre ? (
+        <FreeBlockSetup selected={pickedTasks} onRemove={togglePick} onStart={startBlock} max={MAX_BLOCK_TASKS} />
+      ) : (
       <section className="grid grid-cols-[minmax(0,1fr)] content-start gap-4 rounded-xl border bg-card p-4" aria-labelledby="sessao">
         <div className="min-w-0">
           <p className="text-xs uppercase tracking-wide text-muted-foreground" id="sessao">
@@ -474,12 +570,13 @@ export function FocusWorkspace({
         {/* Subpassos */}
         {active && <StepsEditor key={active.id} taskId={active.id} steps={active.steps} />}
       </section>
+      )}
 
       {/* Coluna da escolha e do histórico */}
       <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-4">
         {!session && (
           <section className="grid grid-cols-[minmax(0,1fr)] gap-2" aria-labelledby="escolher">
-            <h2 id="escolher" className="text-lg">Escolher tarefa</h2>
+            <h2 id="escolher" className="text-lg">{livre ? "Escolher tarefas" : "Escolher tarefa"}</h2>
             {tasks.length > 6 && (
               <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Buscar por tarefa ou projeto" aria-label="Buscar tarefa" />
             )}
@@ -489,44 +586,16 @@ export function FocusWorkspace({
               </p>
             ) : (
               <>
-                <TaskGroup title="Plano de hoje" tasks={today} selectedId={selectedId} onSelect={setSelectedId} showTime />
-                <TaskGroup title="Fila" tasks={queue} selectedId={selectedId} onSelect={setSelectedId} />
+                <TaskGroup title="Plano de hoje" tasks={today} selected={livre ? picked : [selectedId]} onSelect={livre ? togglePick : setSelectedId} multi={livre} showTime />
+                <TaskGroup title="Fila" tasks={queue} selected={livre ? picked : [selectedId]} onSelect={livre ? togglePick : setSelectedId} multi={livre} />
               </>
             )}
           </section>
         )}
 
-        <section className="grid grid-cols-[minmax(0,1fr)] gap-2" aria-labelledby="historico">
-          <h2 id="historico" className="text-lg">Sessões de hoje</h2>
-          {todaySessions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nenhuma sessão registrada hoje.</p>
-          ) : (
-            <>
-              <p className="text-xs text-muted-foreground">
-                {todaySessions.length} {todaySessions.length === 1 ? "sessão" : "sessões"} · {formatMinutes(todaySessions.reduce((s, x) => s + x.minutes, 0))} de foco
-              </p>
-              <ul className="grid grid-cols-[minmax(0,1fr)] rounded-lg border bg-card px-3">
-                {todaySessions.map((s) => (
-                  <li key={s.id} className="grid grid-cols-[minmax(0,1fr)] gap-0.5 py-2 text-sm rule-dotted last:border-b-0">
-                    <span className="flex gap-2">
-                      <span className="w-24 shrink-0 text-xs text-muted-foreground tabular-nums">
-                        {formatHHMM(localPartsOf(s.startedAt).minutes)}–{s.endedAt ? formatHHMM(localPartsOf(s.endedAt).minutes) : "…"}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate">{s.taskTitle}</span>
-                      <span className="text-xs text-muted-foreground">{formatMinutes(s.minutes)}</span>
-                    </span>
-                    {(s.notes || s.interruptions.length > 0) && (
-                      <span className="truncate pl-26 text-xs text-muted-foreground">
-                        {[s.interruptions.length ? `${s.interruptions.length} interrupç${s.interruptions.length === 1 ? "ão" : "ões"}` : null, s.notes].filter(Boolean).join(" · ")}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
+        {history}
       </div>
+    </div>
     </div>
   );
 }
@@ -534,34 +603,45 @@ export function FocusWorkspace({
 function TaskGroup({
   title,
   tasks,
-  selectedId,
+  selected,
   onSelect,
   showTime = false,
+  multi = false,
 }: {
   title: string;
   tasks: ExecTaskView[];
-  selectedId: string | null;
+  selected: (string | null)[];
   onSelect: (id: string) => void;
   showTime?: boolean;
+  /** Bloco livre: várias tarefas de uma vez. */
+  multi?: boolean;
 }) {
   if (tasks.length === 0) return null;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
       <h3 className="text-xs uppercase tracking-wide text-muted-foreground">{title}</h3>
-      <ul className="grid grid-cols-[minmax(0,1fr)] gap-1" role="listbox" aria-label={title}>
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-1" role="listbox" aria-label={title} aria-multiselectable={multi || undefined}>
         {tasks.map((t) => (
           <li key={t.id}>
             <button
               type="button"
               role="option"
-              aria-selected={t.id === selectedId}
+              aria-selected={selected.includes(t.id)}
               onClick={() => onSelect(t.id)}
               className={cn(
                 "grid w-full grid-cols-[minmax(0,1fr)] rounded-lg border px-3 py-2 text-left text-sm transition-colors",
-                t.id === selectedId ? "border-primary bg-secondary" : "bg-card hover:bg-accent",
+                selected.includes(t.id) ? "border-primary bg-secondary" : "bg-card hover:bg-accent",
               )}
             >
-              <span className="flex gap-2">
+              <span className="flex items-center gap-2">
+                {multi && (
+                  <span
+                    aria-hidden
+                    className={cn("grid size-4 shrink-0 place-items-center rounded border", selected.includes(t.id) ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/50")}
+                  >
+                    {selected.includes(t.id) && <Check className="size-3" />}
+                  </span>
+                )}
                 {showTime && t.todayAt !== null && <span className="text-xs text-muted-foreground tabular-nums">{formatHHMM(t.todayAt)}</span>}
                 <span className="min-w-0 flex-1 truncate">{t.title}</span>
               </span>
@@ -626,5 +706,64 @@ function StepsEditor({ taskId, steps: serverSteps }: { taskId: string; steps: St
         </form>
       )}
     </div>
+  );
+}
+
+/** Histórico de hoje: sessões de foco (contam como foco) e blocos livres (separados). */
+function TodayHistory({ sessions, blocks }: { sessions: SessionView[]; blocks: BlockView[] }) {
+  return (
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-2" aria-labelledby="historico">
+      <h2 id="historico" className="text-lg">Sessões de hoje</h2>
+      {sessions.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhuma sessão de foco registrada hoje.</p>
+      ) : (
+        <>
+          <p className="text-xs text-muted-foreground">
+            {sessions.length} {sessions.length === 1 ? "sessão" : "sessões"} · {formatMinutes(sessions.reduce((s, x) => s + x.minutes, 0))} de foco
+          </p>
+          <ul className="grid grid-cols-[minmax(0,1fr)] rounded-lg border bg-card px-3">
+            {sessions.map((s) => (
+              <li key={s.id} className="grid grid-cols-[minmax(0,1fr)] gap-0.5 py-2 text-sm rule-dotted last:border-b-0">
+                <span className="flex gap-2">
+                  <span className="w-24 shrink-0 text-xs text-muted-foreground tabular-nums">
+                    {formatHHMM(localPartsOf(s.startedAt).minutes)}–{s.endedAt ? formatHHMM(localPartsOf(s.endedAt).minutes) : "…"}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{s.taskTitle}</span>
+                  <span className="text-xs text-muted-foreground">{formatMinutes(s.minutes)}</span>
+                </span>
+                {(s.notes || s.interruptions.length > 0) && (
+                  <span className="truncate pl-26 text-xs text-muted-foreground">
+                    {[s.interruptions.length ? `${s.interruptions.length} interrupç${s.interruptions.length === 1 ? "ão" : "ões"}` : null, s.notes].filter(Boolean).join(" · ")}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {blocks.length > 0 && (
+        <>
+          <h3 className="mt-2 flex items-center gap-1.5 text-sm font-medium">
+            <Footprints className="size-4" aria-hidden /> Blocos livres <span className="font-normal text-muted-foreground">(não contam como foco)</span>
+          </h3>
+          <ul className="grid grid-cols-[minmax(0,1fr)] rounded-lg border bg-card px-3">
+            {blocks.map((b) => (
+              <li key={b.id} className="grid grid-cols-[minmax(0,1fr)] gap-0.5 py-2 text-sm rule-dotted last:border-b-0">
+                <span className="flex gap-2">
+                  <span className="w-24 shrink-0 text-xs text-muted-foreground tabular-nums">
+                    {formatHHMM(localPartsOf(b.startedAt).minutes)}–{b.endedAt ? formatHHMM(localPartsOf(b.endedAt).minutes) : "…"}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{b.taskIds.map((id) => b.titles[id] ?? "Tarefa").join(", ")}</span>
+                  <span className="text-xs text-muted-foreground">{formatMinutes(b.minutes)}</span>
+                </span>
+                <span className="truncate pl-26 text-xs text-muted-foreground">
+                  {[`${b.doneIds.length} de ${b.taskIds.length} feitas`, b.notes].filter(Boolean).join(" · ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }

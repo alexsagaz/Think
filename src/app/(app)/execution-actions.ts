@@ -5,6 +5,11 @@ import { runAction } from "@/lib/actions/run";
 import {
   addInterruption,
   discardFocusSession,
+  discardFreeBlock,
+  finishFreeBlock,
+  MAX_BLOCK_TASKS,
+  setBlockDone,
+  startFreeBlock,
   finishFocusSession,
   saveTaskSteps,
   startFocusSession,
@@ -62,4 +67,48 @@ export async function saveStepsAction(input: { taskId: string; steps: Step[] }):
     await saveTaskSteps(db, parsed.data.taskId, parsed.data.steps);
     return { ok: true };
   }, "subpassos");
+}
+
+// ---------- Bloco livre (decisão 77) ----------
+
+export async function startBlockAction(input: { taskIds: string[] }): Promise<ActionResult> {
+  const parsed = z
+    .object({ taskIds: z.array(z.uuid()).min(1, "Escolha pelo menos uma tarefa.").max(MAX_BLOCK_TASKS, `No máximo ${MAX_BLOCK_TASKS} tarefas por bloco.`) })
+    .safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  return runAction(async ({ db }) => {
+    await startFreeBlock(db, parsed.data.taskIds);
+    return { ok: true };
+  }, "iniciar_bloco");
+}
+
+export async function setBlockDoneAction(input: { blockId: string; doneIds: string[] }): Promise<ActionResult> {
+  const parsed = z.object({ blockId: z.uuid(), doneIds: z.array(z.uuid()).max(MAX_BLOCK_TASKS) }).safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  return runAction(
+    async ({ db }) => {
+      await setBlockDone(db, parsed.data.blockId, [...new Set(parsed.data.doneIds)]);
+      return { ok: true };
+    },
+    "marcar_bloco",
+    { refresh: false },
+  );
+}
+
+export async function finishBlockAction(input: { blockId: string; notes: string }): Promise<ActionResult> {
+  const parsed = z.object({ blockId: z.uuid(), notes: z.string().max(1000, "Anotações com no máximo 1000 caracteres.") }).safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  return runAction(async ({ db }) => {
+    const minutes = await finishFreeBlock(db, parsed.data.blockId, parsed.data.notes.trim() || null);
+    return { ok: true, message: `Bem-vinda de volta! Bloco de ${minutes} min registrado.` };
+  }, "encerrar_bloco");
+}
+
+export async function discardBlockAction(input: { blockId: string }): Promise<ActionResult> {
+  const parsed = z.object({ blockId: z.uuid() }).safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  return runAction(async ({ db }) => {
+    await discardFreeBlock(db, parsed.data.blockId);
+    return { ok: true, message: "Bloco descartado (não conta tempo)." };
+  }, "descartar_bloco");
 }

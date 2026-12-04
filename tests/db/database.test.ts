@@ -85,7 +85,7 @@ afterAll(async () => {
 });
 
 describe("migrations", () => {
-  it("criam as 23 tabelas com RLS ativo", async () => {
+  it("criam as 24 tabelas com RLS ativo", async () => {
     const { rows } = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select c.relname, c.relrowsecurity
          from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -95,6 +95,7 @@ describe("migrations", () => {
       "areas",
       "day_capacity",
       "execution_records",
+      "free_blocks",
       "habit_checks",
       "habits",
       "ideas",
@@ -732,7 +733,7 @@ describe("Etapa 1A — manutenção diária e Execução", () => {
       const s = (await one<{ s: string }>(c, "select public.iniciar_sessao_foco($1, 45) s", [id])).s;
       const row = await one<{ ended_at: string | null; planned_min: number }>(c, "select ended_at, planned_min from public.task_sessions where id = $1", [s]);
       expect(row).toEqual({ ended_at: null, planned_min: 45 });
-      await expect(c.query("select public.iniciar_sessao_foco($1, 45)", [id])).rejects.toMatchObject({ code: "P0001", message: "Já existe uma sessão em andamento." });
+      await expect(c.query("select public.iniciar_sessao_foco($1, 45)", [id])).rejects.toMatchObject({ code: "P0001", message: "Já existe um foco ou bloco em andamento." });
     });
     await asUser(USER_A, async (c) => {
       const id = await task(c, "Outra");
@@ -990,5 +991,74 @@ describe("Entregas 1.3 e 1.4 — humor e busca", () => {
     expect(await busca(USER_A, "  ?? ")).toEqual([]);
     expect(await busca(USER_B, "encadernacao")).toEqual([]);
     await expectSqlError("42501", () => asUser(null, (c) => c.query("select * from public.buscar('x')")));
+  });
+});
+
+describe("Bloco livre (decisão 77)", () => {
+  const one = async <T = Record<string, unknown>>(c: pg.Client, sql: string, params: unknown[] = []) =>
+    (await c.query(sql, params)).rows[0] as T;
+  const task = async (c: pg.Client, title: string) => (await one<{ id: string }>(c, "insert into public.tasks (title) values ($1) returning id", [title])).id;
+
+  // Testes anteriores deixam uma sessão de foco aberta; o bloco precisa começar sem nada em andamento.
+  beforeAll(() => asUser(USER_A, (c) => c.query("delete from public.task_sessions where ended_at is null"), { commit: true }));
+
+  it("divide o tempo entre as tarefas, conclui só as marcadas e não conta como foco", async () => {
+    await asUser(USER_A, async (c) => {
+      const a = await task(c, "Devolver produto");
+      const b = await task(c, "Ir ao mercado");
+      const z = await task(c, "Passar na farmácia");
+      const block = (await one<{ id: string }>(c, "select public.iniciar_bloco_livre($1::uuid[]) id", [[a, b, z]])).id;
+
+      // Nada de foco ou outro bloco junto.
+      await c.query("savepoint s");
+      await expect(c.query("select public.iniciar_sessao_foco($1, 25)", [a])).rejects.toThrow(/em andamento/);
+      await c.query("rollback to savepoint s");
+      await expect(c.query("select public.iniciar_bloco_livre($1::uuid[])", [[a]])).rejects.toThrow(/em andamento/);
+      await c.query("rollback to savepoint s");
+
+      // Marcada só a primeira e a terceira; feitas precisam ser do bloco.
+      await c.query("update public.free_blocks set done_ids = $2::uuid[], started_at = now() - interval '80 minutes' where id = $1", [block, [a, z]]);
+      await expect(c.query("update public.free_blocks set done_ids = array[gen_random_uuid()] where id = $1", [block])).rejects.toMatchObject({ code: "23514" });
+      await c.query("rollback to savepoint s");
+      await c.query("update public.free_blocks set done_ids = $2::uuid[], started_at = now() - interval '80 minutes' where id = $1", [block, [a, z]]);
+
+      expect((await one<{ m: number }>(c, "select public.encerrar_bloco_livre($1, ' fila do mercado ') m", [block])).m).toBe(80);
+
+      const sessions = (await c.query("select task_id, minutes, kind from public.task_sessions where task_id = any($1::uuid[]) order by minutes desc, task_id", [[a, b, z]])).rows as { task_id: string; minutes: number; kind: string }[];
+      expect(sessions.map((s) => s.kind)).toEqual(["livre", "livre", "livre"]);
+      expect(sessions.reduce((sum, s) => sum + s.minutes, 0)).toBe(80);
+      expect(sessions.find((s) => s.task_id === a)?.minutes).toBe(27);
+
+      const status = Object.fromEntries(
+        ((await c.query("select id, status from public.tasks where id = any($1::uuid[])", [[a, b, z]])).rows as { id: string; status: string }[]).map((r) => [r.id, r.status]),
+      );
+      expect(status).toEqual({ [a]: "concluida", [b]: "na_fila", [z]: "concluida" });
+      expect((await one<{ notes: string; aberto: boolean }>(c, "select notes, ended_at is null aberto from public.free_blocks where id = $1", [block]))).toEqual({ notes: "fila do mercado", aberto: false });
+
+      // Depois de voltar, o foco libera.
+      await c.query("select public.iniciar_sessao_foco($1, 25)", [b]);
+    });
+  });
+
+  it("valida as tarefas e respeita a conta", async () => {
+    await asUser(USER_A, async (c) => {
+      await c.query("savepoint s");
+      await expect(c.query("select public.iniciar_bloco_livre('{}'::uuid[])")).rejects.toThrow(/1 a 10/);
+      await c.query("rollback to savepoint s");
+      const done = (await one<{ id: string }>(c, "insert into public.tasks (title, status, completed_at) values ('Feita', 'concluida', now()) returning id")).id;
+      await expect(c.query("select public.iniciar_bloco_livre($1::uuid[])", [[done]])).rejects.toThrow(/não foi encontrada/);
+    });
+    const other = await asUser(USER_A, async (c) => task(c, "Só da A"), { commit: true });
+    await expect(asUser(USER_B, (c) => c.query("select public.iniciar_bloco_livre($1::uuid[])", [[other]]))).rejects.toThrow(/não foi encontrada/);
+    await expectSqlError("42501", () => asUser(null, (c) => c.query("select public.iniciar_bloco_livre('{}'::uuid[])")));
+  });
+
+  it("bloco esquecido aberto conta no máximo 12 horas", async () => {
+    await asUser(USER_A, async (c) => {
+      const a = await task(c, "Resolver coisas na rua");
+      const block = (await one<{ id: string }>(c, "select public.iniciar_bloco_livre($1::uuid[]) id", [[a]])).id;
+      await c.query("update public.free_blocks set started_at = now() - interval '30 hours' where id = $1", [block]);
+      expect((await one<{ m: number }>(c, "select public.encerrar_bloco_livre($1, null) m", [block])).m).toBe(720);
+    });
   });
 });
