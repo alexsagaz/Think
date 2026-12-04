@@ -2,7 +2,7 @@
 
 import { Pin, Plus, Search } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AreaTag } from "@/components/areas/area-ui";
 import type { AreaView } from "@/components/calendar/types";
 import { Button } from "@/components/ui/button";
@@ -29,16 +29,31 @@ const FILTERS: { id: NotesFilter; label: string }[] = [
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Lista de notas com filtro por tipo e área e busca local (a busca geral `Ctrl/Cmd+K` vem na 1.4). */
-export function NotesBrowser({ notes, areas, initialFilter }: { notes: NoteSummary[]; areas: AreaView[]; initialFilter: NotesFilter }) {
+export function NotesBrowser({
+  notes,
+  areas,
+  initialFilter,
+  startCreating = false,
+}: {
+  notes: NoteSummary[];
+  areas: AreaView[];
+  initialFilter: NotesFilter;
+  /** Abre "Nova nota" logo de cara (ação rápida da busca). */
+  startCreating?: boolean;
+}) {
   const [filter, setFilter] = useState<NotesFilter>(initialFilter);
   const [area, setArea] = useState<string>("todas");
   const [query, setQuery] = useState("");
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(startCreating);
+  useEffect(() => {
+    if (startCreating) setCreating(true);
+  }, [startCreating]);
 
   const choose = (f: NotesFilter) => {
     setFilter(f);
     // Mantém o filtro no endereço (voltar e recarregar continuam no mesmo lugar), sem recarregar a tela.
     const url = new URL(window.location.href);
+    url.searchParams.delete("nova");
     if (f === "todas") url.searchParams.delete("tipo");
     else url.searchParams.set("tipo", f);
     window.history.replaceState(null, "", url);

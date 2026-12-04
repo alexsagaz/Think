@@ -89,6 +89,13 @@ export async function listNotes(db: SupabaseClient, limit = 1000): Promise<NoteS
   return parseRows(data, "Carregar notas").map(({ body: _body, ...rest }) => rest);
 }
 
+/** Últimas notas criadas (capturas recentes da Visão geral). */
+export async function listRecentNotes(db: SupabaseClient, limit = 3): Promise<NoteSummary[]> {
+  const { data, error } = await db.from("notes").select(COLUMNS).eq("status", "ativa").order("created_at", { ascending: false }).limit(limit);
+  if (error) throw toDbError("Carregar notas recentes", error);
+  return parseRows(data, "Carregar notas recentes").map(({ body: _body, ...rest }) => rest);
+}
+
 export async function getNote(db: SupabaseClient, id: string): Promise<Note | null> {
   const { data, error } = await db.from("notes").select(COLUMNS).eq("id", id).maybeSingle();
   if (error) throw toDbError("Carregar nota", error);

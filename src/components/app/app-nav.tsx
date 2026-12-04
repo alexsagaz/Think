@@ -4,6 +4,7 @@ import {
   CalendarDays,
   FolderKanban,
   Inbox,
+  LayoutDashboard,
   LayoutList,
   ListChecks,
   LogOut,
@@ -24,6 +25,8 @@ import { cn } from "@/lib/utils";
 
 /** Evento que abre a captura a partir de qualquer lugar (ex.: botão central da barra do celular). */
 export const OPEN_CAPTURE_EVENT = "captura:abrir";
+/** Evento que abre a busca (Ctrl/Cmd+K) a partir de qualquer lugar. */
+export const OPEN_SEARCH_EVENT = "busca:abrir";
 
 interface NavLink {
   href: string;
@@ -45,7 +48,10 @@ const starts = (path: string, h: string) => path === h || path.startsWith(`${h}/
 const GROUPS: NavGroup[] = [
   {
     title: null,
-    links: [{ href: "/entrada", label: "Caixa de entrada", icon: Inbox, match: (p) => starts(p, "/entrada") }],
+    links: [
+      { href: "/visao-geral", label: "Visão geral", icon: LayoutDashboard, match: (p) => starts(p, "/visao-geral") },
+      { href: "/entrada", label: "Caixa de entrada", icon: Inbox, match: (p) => starts(p, "/entrada") },
+    ],
   },
   {
     title: "Dia a dia",
@@ -77,6 +83,9 @@ const GROUPS: NavGroup[] = [
 ];
 
 const ALL_LINKS = GROUPS.flatMap((g) => g.links);
+
+/** Telas do app para a busca (Ctrl/Cmd+K). */
+export const NAV_PAGES = ALL_LINKS.map(({ href, label, icon }) => ({ href, label, icon }));
 
 function useActive() {
   const pathname = usePathname();
@@ -134,7 +143,7 @@ export function SideNav({ inboxCount = 0, email }: { inboxCount?: number; email:
   const isActive = useActive();
   return (
     <aside className="sticky top-3 hidden h-[calc(100dvh-1.5rem)] w-64 shrink-0 flex-col rounded-[28px] bg-side p-4 text-creme lg:flex">
-      <Link href="/hoje" className="mb-3 flex items-center gap-2.5 px-2 text-xl font-extrabold tracking-tight">
+      <Link href="/visao-geral" className="mb-3 flex items-center gap-2.5 px-2 text-xl font-extrabold tracking-tight">
         <Logo className="size-8" />
         meu OS
       </Link>
@@ -179,9 +188,9 @@ export function SideNav({ inboxCount = 0, email }: { inboxCount?: number; email:
   );
 }
 
-const BOTTOM = ["/hoje", "/calendario", "/tarefas"] as const;
+const BOTTOM = ["/visao-geral", "/hoje", "/notas"] as const;
 
-/** Barra inferior (celular): Hoje, Agenda, captura no centro, Tarefas e "Mais". */
+/** Barra inferior (celular), como no protótipo: Início, Hoje, captura no centro, Notas e "Mais". */
 export function BottomNav({ inboxCount = 0 }: { inboxCount?: number }) {
   const isActive = useActive();
   const [more, setMore] = useState(false);
@@ -211,8 +220,8 @@ export function BottomNav({ inboxCount = 0 }: { inboxCount?: number }) {
         aria-label="Principal"
         className="fixed inset-x-3 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-5 items-center rounded-3xl bg-side p-1.5 text-creme shadow-lg lg:hidden"
       >
-        {item(main[0]!, "Hoje")}
-        {item(main[1]!, "Agenda")}
+        {item(main[0]!, "Início")}
+        {item(main[1]!, "Hoje")}
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event(OPEN_CAPTURE_EVENT))}
@@ -221,7 +230,7 @@ export function BottomNav({ inboxCount = 0 }: { inboxCount?: number }) {
         >
           <Plus className="size-6" aria-hidden />
         </button>
-        {item(main[2]!, "Tarefas")}
+        {item(main[2]!, "Notas")}
         <button type="button" onClick={() => setMore(true)} className="relative flex flex-col items-center gap-0.5 px-2 py-1.5 text-[11px] leading-tight" aria-label="Mais telas">
           <Menu className="size-5" aria-hidden />
           Mais

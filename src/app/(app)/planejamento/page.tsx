@@ -15,7 +15,7 @@ import { formatShortDate } from "@/lib/labels";
 import { timed } from "@/lib/perf/timing";
 import { compareTasks } from "@/lib/scheduler/fit";
 import { projectDay } from "@/lib/scheduler/projection";
-import { addDays, formatHHMM, isoWeekday, isValidIsoDate, nowInTimezone, weekDates } from "@/lib/scheduler/time";
+import { addDays, formatHHMM, isoWeekday, isValidIsoDate, localPartsOf, nowInTimezone, weekDates } from "@/lib/scheduler/time";
 import type { Task } from "@/lib/scheduler/types";
 
 export const metadata: Metadata = { title: "Planejar a semana" };
@@ -30,7 +30,7 @@ function toView(t: Task, projects: Map<string, string>): PlanTaskView {
     plannedFor: t.plannedFor,
     done: t.status === "concluida",
     projectName: t.projectId ? (projects.get(t.projectId) ?? null) : null,
-    deadline: t.deadlineAt ? t.deadlineAt.slice(0, 10) : null,
+    deadline: t.deadlineAt ? localPartsOf(t.deadlineAt).date : null,
     priority: t.priority,
   };
 }

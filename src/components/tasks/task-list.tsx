@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { Project } from "@/lib/db/schemas";
 import { ENERGY_LABEL, formatShortDate, formatMinutes, PRIORITY_LABEL } from "@/lib/labels";
 import { isIncomplete, remainingMinutes } from "@/lib/scheduler/fit";
-import { diffDays } from "@/lib/scheduler/time";
+import { diffDays, localPartsOf } from "@/lib/scheduler/time";
 import { cn } from "@/lib/utils";
 import { useOptimisticList } from "@/lib/client/use-optimistic-list";
 import { AllocateDialog } from "./allocate-dialog";
@@ -108,7 +108,7 @@ export function TaskList({ tasks: serverTasks, projects, areas, today }: { tasks
       ) : (
         <ul className="divide-y rounded-lg border bg-card">
           {shown.map((t) => {
-            const days = t.deadlineAt ? diffDays(today, t.deadlineAt.slice(0, 10)) : null;
+            const days = t.deadlineAt ? diffDays(today, localPartsOf(t.deadlineAt).date) : null;
             const incomplete = isIncomplete(t);
             return (
               <li key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">

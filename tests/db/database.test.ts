@@ -101,6 +101,7 @@ describe("migrations", () => {
       "inbox_items",
       "integrations",
       "links",
+      "mood_logs",
       "notes",
       "planning_proposals",
       "projects",
@@ -944,5 +945,50 @@ describe("Entrega 1.5 — notas, ligações e captura", () => {
   it("notas: tipo e status válidos", async () => {
     await expectSqlError("23514", () => asUser(USER_A, (c) => c.query("insert into public.notes (title, kind) values ('x', 'foto')")));
     await expectSqlError("23514", () => asUser(USER_A, (c) => c.query("insert into public.notes (title) values ('')")));
+  });
+});
+
+describe("Entregas 1.3 e 1.4 — humor e busca", () => {
+  const one = async <T = Record<string, unknown>>(c: pg.Client, sql: string, params: unknown[] = []) =>
+    (await c.query(sql, params)).rows[0] as T;
+
+  it("humor: um registro por dia, de 1 a 5, só da própria conta", async () => {
+    await asUser(USER_A, async (c) => {
+      await c.query("insert into public.mood_logs (date, mood) values ('2026-12-04', 4)");
+      await c.query(
+        "insert into public.mood_logs (date, mood, note) values ('2026-12-04', 2, 'dormi mal') on conflict (user_id, date) do update set mood = excluded.mood, note = excluded.note",
+      );
+      const r = await one<{ mood: number; note: string; n: number }>(c, "select mood, note, (select count(*)::int from public.mood_logs) n from public.mood_logs");
+      expect(r).toEqual({ mood: 2, note: "dormi mal", n: 1 });
+      await c.query("savepoint s");
+      await expectSqlError("23514", () => c.query("insert into public.mood_logs (date, mood) values ('2026-12-05', 6)"));
+      await c.query("rollback to savepoint s");
+    }, { commit: true });
+    const seen = await asUser(USER_B, async (c) => (await one<{ n: number }>(c, "select count(*)::int n from public.mood_logs")).n);
+    expect(seen).toBe(0);
+  });
+
+  it("busca: sem acento, por prefixo e por plural, e só nos registros da conta", async () => {
+    await asUser(
+      USER_A,
+      async (c) => {
+        await c.query("insert into public.notes (title, body, kind) values ('Encadernação copta', 'Costura com agulha curva', 'nota')");
+        await c.query("insert into public.tasks (title, notes) values ('Comprar linhas de bordado', 'verde-oliva')");
+        await c.query("insert into public.projects (name, goal) values ('Clube de Cartas', 'primeira edição em dezembro')");
+        await c.query("insert into public.reminders (title, remind_on) values ('Pagar o boleto da gráfica', '2026-12-10')");
+      },
+      { commit: true },
+    );
+    const busca = (uid: string, q: string) =>
+      asUser(uid, async (c) => (await c.query("select tipo, titulo from public.buscar($1)", [q])).rows as { tipo: string; titulo: string }[]);
+
+    expect(await busca(USER_A, "encadernacao")).toEqual([{ tipo: "nota", titulo: "Encadernação copta" }]);
+    expect(await busca(USER_A, "encad")).toEqual([{ tipo: "nota", titulo: "Encadernação copta" }]);
+    expect((await busca(USER_A, "linha")).map((r) => r.tipo)).toEqual(["tarefa"]);
+    expect((await busca(USER_A, "edicao dezembro")).map((r) => r.tipo)).toEqual(["projeto"]);
+    expect((await busca(USER_A, "grafica")).map((r) => r.tipo)).toEqual(["lembrete"]);
+    expect(await busca(USER_A, "  ?? ")).toEqual([]);
+    expect(await busca(USER_B, "encadernacao")).toEqual([]);
+    await expectSqlError("42501", () => asUser(null, (c) => c.query("select * from public.buscar('x')")));
   });
 });

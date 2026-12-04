@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { BottomNav, Logo, SideNav } from "@/components/app/app-nav";
+import { SearchButton, SearchDialog } from "@/components/app/search-dialog";
 import { CaptureBar } from "@/components/capture/capture-bar";
 import { toAreaView } from "@/lib/calendar/views";
 import { countInbox } from "@/lib/db/capture";
@@ -28,8 +29,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="flex items-center gap-2 py-1 lg:hidden">
             <Logo className="size-7" />
             <span className="text-lg font-extrabold tracking-tight">meu OS</span>
+            <SearchButton compact className="ml-auto" />
           </div>
-          <CaptureBar areas={areas.filter((a) => !a.archived).map(toAreaView)} projects={projects} />
+          <div className="flex items-center gap-2">
+            <SearchButton className="hidden w-52 shrink-0 lg:flex" />
+            <div className="min-w-0 flex-1">
+              <CaptureBar areas={areas.filter((a) => !a.archived).map(toAreaView)} projects={projects} />
+            </div>
+          </div>
+          <SearchDialog />
         </header>
         <main className="pt-4 pb-28 lg:pb-8">{children}</main>
       </div>

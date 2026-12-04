@@ -241,6 +241,25 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
     - a triagem ganhou **"manter como nota"** e **"arquivar"**. Arquivados ficam visíveis no fim da Caixa de entrada e podem voltar para a triagem;
     - a captura rápida ganhou o modo **Nota** (com tipo escolhível; se o texto for um endereço web, vira link). A entrada livre continua indo para a Caixa de entrada;
     - anexos (foto e arquivo) ficam para depois, com o Storage.
+76. **Visão geral, humor e busca (entregas 1.3 e 1.4, desenho do protótipo aprovado):**
+    - a **Visão geral** (`/visao-geral`) vira a tela inicial: o endereço raiz e a entrada levam para ela. O Hoje continua sendo a tela de operar o dia. No celular, a barra inferior fica como no protótipo: Início, Hoje, captura, Notas e Mais;
+    - todos os cartões usam dados reais:
+      - **Agora**: o que está acontecendo e o que vem depois;
+      - **Foco da semana**: minutos, sessões e interrupções das sessões de foco;
+      - **Pede a sua atenção**: o que está em "decidir", prazos em até 3 dias, lembretes de hoje e casa atrasada;
+      - **Como está o dia?**: o registro de humor;
+      - **Em andamento**: projetos ativos com o progresso dos passos;
+      - **Tarefas de hoje**: o plano do dia, com marcar feito;
+      - **Capturas recentes**: últimas notas e itens da caixa;
+      - **minicalendário**: dias com compromisso ou tarefa planejada;
+      - **Linha do dia**: capacidade, âncoras e tarefas com horário;
+    - **humor**: tabela `mood_logs` com um registro por dia e cinco rostinhos (pesado, cansativo, ok, bom, ótimo), mais uma nota opcional. Escolher de novo troca o do dia. O app não diagnostica nem apresenta correlação como causa (decisão 62). Vários registros no mesmo dia ficam para a Fase 4, se ela quiser;
+    - **busca `Ctrl/Cmd+K`** no Postgres, sem acento (`unaccent`):
+      - prefixo pela configuração `simple`, para achar enquanto digita;
+      - radical pela configuração `portuguese`, para singular e plural;
+      - coluna gerada `busca` em notas, tarefas, projetos e lembretes;
+      - a função `buscar` respeita o RLS (cada conta só acha o que é seu);
+      - a janela também lista telas e ações rápidas. O botão de busca aparece no topo (decisão 71: só agora, porque funciona).
 
 ## Lacunas abertas
 

@@ -11,10 +11,11 @@ export const metadata: Metadata = { title: "Notas" };
 const FILTERS: NotesFilter[] = ["todas", "nota", "ideia", "link", "pensamento", "arquivadas"];
 
 /** Notas, ideias, links e pensamentos (decisão 75). */
-export default async function NotasPage({ searchParams }: { searchParams: Promise<{ tipo?: string }> }) {
+export default async function NotasPage({ searchParams }: { searchParams: Promise<{ tipo?: string; nova?: string }> }) {
   const ctx = await getAppContext();
   if (ctx.status !== "ok") return null;
-  const tipo = (await searchParams).tipo as NotesFilter | undefined;
+  const sp = await searchParams;
+  const tipo = sp.tipo as NotesFilter | undefined;
   const filter: NotesFilter = tipo && FILTERS.includes(tipo) ? tipo : "todas";
   const [notes, areas] = await timed("notas", () => Promise.all([listNotes(ctx.db), loadAreas(ctx.db)]));
   return (
@@ -23,7 +24,7 @@ export default async function NotasPage({ searchParams }: { searchParams: Promis
         <h1 className="text-3xl">Notas</h1>
         <p className="text-sm text-muted-foreground">Notas, ideias, links e pensamentos. Ligue a tarefas e projetos para achar depois.</p>
       </div>
-      <NotesBrowser notes={notes} areas={areas.filter((a) => !a.archived).map(toAreaView)} initialFilter={filter} />
+      <NotesBrowser notes={notes} areas={areas.filter((a) => !a.archived).map(toAreaView)} initialFilter={filter} startCreating={sp.nova === "1"} />
     </div>
   );
 }

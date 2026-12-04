@@ -129,6 +129,16 @@
   - migração `20261204000002_notas.sql` aplicada em produção e conferida (tabelas, 8 políticas, 4 gatilhos, triagem nova);
   - testes: tsc ok, 113 unitários, 45 de banco e build ok. Prévia sem transbordar em 320, 390 e 1280 px;
   - falta: anexos (foto e arquivo), com o Storage.
+- **1.3 e 1.4 Visão geral, humor e busca** ✅ (04/12, decisão 76):
+  - **Visão geral** (`/visao-geral`) é a tela inicial, no desenho do protótipo e com dados reais. Cartões: Agora, Pede a sua atenção, Como está o dia?, Foco da semana, Tarefas de hoje (com marcar feito), Em andamento, Capturas recentes, minicalendário do mês e Linha do dia;
+  - **humor**: tabela `mood_logs`, com um toque por dia em cinco rostinhos, nota opcional e a semana em rostinhos;
+  - **busca `Ctrl/Cmd+K`** (também `/` e o botão do topo):
+    - procura em notas, tarefas, projetos e lembretes, sem acento, por prefixo e por plural;
+    - também lista telas e ações rápidas;
+  - **barra do celular** como no protótipo: Início, Hoje, captura, Notas e Mais;
+  - **correção:** o prazo das tarefas era lido em UTC e aparecia um dia depois no Hoje, em Planejar, na lista e no formulário. Ainda não havia tarefas com prazo, então nenhum dado foi afetado;
+  - migração `20261204000003_humor_busca.sql` aplicada e conferida em produção (políticas, `unaccent`, 4 colunas e 4 índices de busca, `buscar` só para usuária logada);
+  - testes: tsc ok, 122 unitários, 47 de banco e build ok. Prévia sem transbordar em 320, 390, 1280 e 1536 px.
 
 ## Personal OS — Fase 2: rotina por capacidade (04/12/2026, no ar)
 - **Confirmado pela usuária (04/12):** trabalho de segunda a sábado, das 08:00 às 14:00; os blocos antigos saem e entra a configuração por capacidade (decisão 70).
@@ -144,7 +154,7 @@
   - **Tarefas e projetos:** "encaixar num bloco" virou "planejar para um dia".
 - **2.2 Planejar a semana** ✅: resumo da semana anterior, foco da semana e os 7 dias com nível de capacidade, carga, âncoras e tempo de casa; tarefas por dia e a fila sem dia. Substitui o ritual de 4 passos (decisão 72). O Comprometimento passou a ler o plano do dia e os hábitos novos.
 - **Testes:** tsc ok, 107 unitários, 42 de banco e build ok. Prévia local com dados de exemplo, sem transbordar em 320, 390 e 1280 px.
-- Depois: Visão geral, humor e busca (1.3 e 1.4).
+- A fila combinada na decisão 72 terminou. Próximo passo: a usuária usar e dizer o que falta. Depois, a Fase 3 (segundo cérebro).
 
 **Pendências reais**
 - ~~Token de gerenciamento do Supabase~~: renovado pela usuária em 04/12.

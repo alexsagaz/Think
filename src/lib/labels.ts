@@ -90,6 +90,12 @@ export function formatShortDate(date: string): string {
   return `${Number(d)} ${MONTHS[Number(m) - 1] ?? ""}`;
 }
 
+/** "dezembro de 2026" a partir de "2026-12" ou de uma data. */
+export function formatMonth(date: string): string {
+  const [y, m] = date.split("-");
+  return `${MONTHS_LONG[Number(m) - 1] ?? ""} de ${y}`;
+}
+
 /** "24 de novembro de 2026". */
 export function formatLongDate(date: string): string {
   const [y, m, d] = date.split("-");
