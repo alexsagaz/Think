@@ -188,8 +188,42 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
     - gráficos leves;
     - a paleta **não** vem das referências e ainda será definida.
 
+## Personal OS — Prompt mestre (04/12/2026)
+
+61. **Novo roteiro (prompt mestre).** Substitui as etapas 1B, 1C, 1D e 2 a 4 da decisão 52. Cada fase termina com relatório e aprovação:
+    - **0** auditoria (feita em 04/12);
+    - **1** estrutura e visual: protótipo, cores e navegação lateral, Visão geral, busca `Ctrl/Cmd+K`, captura universal com anexos, ligações e nota simples;
+    - **2** planejamento (refeito do zero, testado antes de substituir o atual) e execução;
+    - **3** segundo cérebro;
+    - **4** vida e registros pessoais (inclui humor);
+    - **5** You Bloom (pautas, calendário editorial, laboratório de feed, referências);
+    - **6** acervo de materiais;
+    - **7** IA e automações (Claude, Gemini, Google Calendar e Drive);
+    - **8** portabilidade (PWA, backups, exportação).
+62. **Privacidade simplificada** (pedido da usuária: "não precisa ser tão obcecado"). Substitui a regra de neutralidade da seção 4 do `CLAUDE.md`. Registro de humor e outros registros pessoais são normais no app, sem fluxo de consentimento a cada uso. O que continua valendo: cada conta só vê os próprios dados, as chaves ficam no servidor e o app não diagnostica.
+63. **You Bloom: o Personal OS é a fonte da verdade** de pautas, calendário editorial e tarefas de produção. Os geradores de carrossel (Python) e de Reels (Remotion) continuam no computador da usuária e são citados pelo número do catálogo.
+64. **Notas no banco, em Markdown, com exportação `.md`** (padrão adotado; a usuária não respondeu a este item e pode mudar).
+65. **A planilha de levantamento sai de cena** (revoga a decisão 55). Os dados reais entram pela captura direta na Caixa de entrada e são organizados depois.
+66. **Direção visual revista** (substitui as decisões 45 e 60). A usuária recusou o visual baseado no kit da marca You Bloom e pediu algo mais próximo das referências de 29/11:
+    - cartões grandes e arredondados com fundo colorido e formas decorativas grandes e suaves;
+    - barra lateral escura com ícones;
+    - saudação no topo, busca, minicalendário e linha do tempo do dia;
+    - gráficos leves e histórico de humor com rostinhos;
+    - ilustrações e ícones fofos, sem aparência de imagem gerada por IA;
+    - **paleta do prompt mestre** como ponto de partida. Texto só em oliva profundo (ou creme sobre fundo escuro); as cores claras servem de fundo, porque têm contraste baixo para texto;
+    - o kit da marca (Caligrafia, costura, selo) fica restrito ao núcleo You Bloom.
+67. **Velocidade de entrega:** a usuária quer o app pronto e funcional o quanto antes. O protótipo é rápido e serve só para validar a direção. Depois disso, cada entrega pequena é publicada assim que passar nos testes.
+68. **Modelo de dados do Personal OS:**
+    - poucas entidades: tarefa, projeto, nota, pauta, material, registro pessoal e anexo;
+    - uma **tabela de ligações genérica**, de qualquer registro para qualquer registro;
+    - as ideias viram notas do tipo "ideia", com migração dos dados;
+    - anexos no Supabase Storage, em balde privado;
+    - busca de texto do Postgres, em português e sem acento.
+69. **Arquivos locais:** o app é a fonte da verdade. Importação por upload, exportação em zip `.md` e leitura do acervo do Drive na Fase 7. A File System Access API não é usada como base: só funciona no Chrome e no Edge e pede permissão a cada sessão.
+
 ## Lacunas abertas
 
 - ~~Tarefas domésticas sem bloco de tema `casa`~~: resolvido na decisão 36.
 - ~~Energia 5 sem horário~~: resolvido na decisão 58.
-- **"Humor" nas referências visuais:** confirmar se significa tom divertido ou registro de humor. Um registro de humor esbarra na regra de neutralidade do `CLAUDE.md` e precisa de decisão explícita.
+- ~~"Humor" nas referências visuais~~: é registro de humor (referência 3 e prompt mestre). Resolvido na decisão 62.
+- **Acesso de gerenciamento ao Supabase:** o token salvo no ambiente de desenvolvimento está inválido desde 04/12. Sem ele não é possível aplicar migrations.

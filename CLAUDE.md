@@ -22,8 +22,8 @@
 
 ## 4. Segurança, Privacidade e Neutralidade
 - Chaves de API, tokens OAuth e credenciais devem ficar exclusivamente no servidor/variáveis de ambiente e documentados em `.env.example`.
-- Nunca envie dados pessoais a APIs de IA ou serviços externos além do estritamente necessário para a ação acionada pela usuária.
-- Trate todos os blocos pessoais da rotina (incluindo horários de medicação e arte-terapia) estritamente como compromissos neutros de agenda. Nunca crie fluxos, métricas, perguntas ou classificações de caráter clínico ou sensível.
+- Dados só saem para serviços externos (IA, Google) quando a usuária aciona uma ação que precisa deles. A IA pode usar o contexto do app, inclusive registros pessoais, para responder ao que ela pediu.
+- Registros pessoais (humor, saúde, diário) são funcionalidades desejadas (decisão de 04/12/2026). Trate-os com naturalidade e sem burocracia de privacidade além do básico (cada conta só vê os próprios dados). O app não faz diagnóstico nem apresenta correlação como causa.
 
 ## 5. Critérios de Incerteza e Validação
 - Diferencie sempre fatos fornecidos pela usuária, hipóteses técnicas e limitações externas verificadas.

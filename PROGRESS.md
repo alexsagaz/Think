@@ -70,7 +70,7 @@
 
 **Decisões:** 45 a 50 em `docs/decisoes-arquitetura.md`.
 
-## Personal OS — Etapa 1A (em andamento, 29/11/2026)
+## Personal OS — Etapa 1A ✅ (29/11/2026, no ar)
 
 **Objetivo:** usar o app de verdade a partir de segunda-feira (30/11/2026), mais rápido, com os dados reais e com a aba Execução.
 
@@ -99,15 +99,35 @@
   - agora faz 2 rodadas: a ação e uma rodada de recarga em paralelo.
 - Os tempos reais vêm dos logs `[perf]` assim que o app for usado.
 
-**Aguardando a usuária**
-- Preencher a planilha (a importação acontece quando ela avisar).
-- Definir a paleta e confirmar o que "humor" significa nas referências.
-- Para a 1D: chaves da API (Anthropic ou Gemini) e projeto no Google Cloud.
+**Encerrada em 04/12/2026.** A importação pela planilha foi substituída pela captura direta (decisão 65). O roteiro 1B–1D deu lugar ao do prompt mestre (decisão 61).
 
-## Próximas etapas
-- **1B** — navegação de 8 áreas, Dashboard, `Ctrl/Cmd+K`, 7 perfis de rotina e redesenho visual.
-- **1C** — encaixe automático de todas as tarefas e recorrências na grade.
-- **1D** — IA e Google Calendar.
-- **Etapa 2** — projetos completos, Criar (editorial e estudos) e Vida (compromissos, casa, Asta e finanças).
-- **Etapa 3** — Conhecimento, IA contextual completa e revisões periódicas.
-- **Etapa 4** — inventário de materiais e PWA.
+## Personal OS — Fase 0: auditoria ✅ (04/12/2026)
+- Diagnóstico do app, mapa do que preservar e do que rever, arquitetura funcional e técnica, proposta visual e plano em 9 fases (0 a 8).
+- **Acervo encontrado no Drive:** o projeto You Bloom que roda no computador da usuária (manual v1.3.1, tokens, fontes próprias, catálogo, geradores de carrossel e Reels, plano do Ciclo 2).
+- **Respostas da usuária:**
+  - privacidade simplificada (decisão 62);
+  - visual mais próximo das referências (decisão 66);
+  - Personal OS como fonte da verdade do editorial (decisão 63);
+  - sai a planilha (decisão 65);
+  - protótipo primeiro, mas com pressa para ter o app pronto (decisão 67).
+
+## Personal OS — Fase 1: estrutura e visual (em andamento)
+- **1.1 Protótipo navegável** (página à parte, sem mexer no app), para validar a direção visual.
+- Depois do ok:
+  - **1.2** cores e barra lateral nas telas atuais;
+  - **1.3** Visão geral;
+  - **1.4** busca `Ctrl/Cmd+K`;
+  - **1.5** captura universal com anexos, ligações e nota simples.
+
+**Pendências reais**
+- **Token de gerenciamento do Supabase**, necessário para aplicar migrations (está inválido).
+- Chaves da API (Anthropic ou Gemini) e projeto no Google Cloud: só na Fase 7.
+
+## Próximas fases
+- **2** — planejamento e execução.
+- **3** — segundo cérebro.
+- **4** — vida e registros pessoais.
+- **5** — You Bloom.
+- **6** — acervo.
+- **7** — IA e automações.
+- **8** — portabilidade.
