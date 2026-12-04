@@ -37,13 +37,19 @@ async function context(): Promise<ActionContext | null> {
  * Executa uma mutação autenticada. Em caso de sucesso, `refresh()` atualiza só
  * a tela atual (antes, `revalidatePath("/", "layout")` invalidava o app inteiro).
  * A tela já mostrou a mudança de forma otimista; o refresh só confirma.
+ * `R` permite devolver dados extras no sucesso (ex.: o id de uma nota criada).
  */
-export async function runAction(fn: (ctx: ActionContext) => Promise<ActionResult>, label = "acao"): Promise<ActionResult> {
+export async function runAction<R extends ActionResult = ActionResult>(
+  fn: (ctx: ActionContext) => Promise<R>,
+  label = "acao",
+  options: { refresh?: boolean } = {},
+): Promise<R | { ok: false; error: string }> {
   try {
     const ctx = await context();
     if (!ctx) return { ok: false, error: "Sua sessão expirou. Entre novamente." };
     const result = await timed(`acao:${label}`, () => fn(ctx));
-    if (result.ok) refresh();
+    // O salvamento automático das notas não precisa redesenhar a tela a cada pausa.
+    if (result.ok && options.refresh !== false) refresh();
     return result;
   } catch (error) {
     return { ok: false, error: errorMessage(error) };

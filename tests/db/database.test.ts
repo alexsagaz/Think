@@ -85,7 +85,7 @@ afterAll(async () => {
 });
 
 describe("migrations", () => {
-  it("criam as 21 tabelas com RLS ativo", async () => {
+  it("criam as 23 tabelas com RLS ativo", async () => {
     const { rows } = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select c.relname, c.relrowsecurity
          from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -100,6 +100,8 @@ describe("migrations", () => {
       "ideas",
       "inbox_items",
       "integrations",
+      "links",
+      "notes",
       "planning_proposals",
       "projects",
       "recurring_activities",
@@ -877,5 +879,70 @@ describe("Fase 2.1 — rotina por capacidade", () => {
         ),
       );
     });
+  });
+});
+
+describe("Entrega 1.5 — notas, ligações e captura", () => {
+  const one = async <T = Record<string, unknown>>(c: pg.Client, sql: string, params: unknown[] = []) =>
+    (await c.query(sql, params)).rows[0] as T;
+
+  it("triagem: ideia e nota viram notas; arquivar tira da Caixa de entrada", async () => {
+    await asUser(USER_A, async (c) => {
+      const add = async (text: string) => (await one<{ id: string }>(c, "insert into public.inbox_items (text) values ($1) returning id", [text])).id;
+      const a = await add("bastidor com flores secas");
+      const b = await add("anotar medidas da gola: 38 cm, folga de 2 cm");
+      const d = await add("talvez depois");
+      const ideia = (await one<{ id: string }>(c, "select public.triar_item($1, 'ideia', '{}'::jsonb) id", [a])).id;
+      const nota = (await one<{ id: string }>(c, "select public.triar_item($1, 'nota', $2::jsonb) id", [b, JSON.stringify({ title: "Medidas da gola" })])).id;
+      await c.query("select public.triar_item($1, 'arquivar', '{}'::jsonb)", [d]);
+      const notes = (await c.query("select id, kind, title, body from public.notes where id = any($1) order by kind", [[ideia, nota]])).rows;
+      expect(notes.map((n) => [n.kind, n.title, n.body])).toEqual([
+        ["ideia", "bastidor com flores secas", ""],
+        ["nota", "Medidas da gola", "anotar medidas da gola: 38 cm, folga de 2 cm"],
+      ]);
+      const status = (await c.query("select status, result_type from public.inbox_items where id = any($1) order by text", [[a, b, d]])).rows;
+      expect(status).toEqual([
+        { status: "triada", result_type: "nota" },
+        { status: "triada", result_type: "ideia" },
+        { status: "arquivada", result_type: null },
+      ]);
+    });
+  });
+
+  it("ligações: só entre registros próprios, sem duplicar, e somem com o registro", async () => {
+    const ids = await asUser(
+      USER_A,
+      async (c) => {
+        const note = (await one<{ id: string }>(c, "insert into public.notes (title, body) values ('Referências de bordado', '# Ideias') returning id")).id;
+        const proj = (await one<{ id: string }>(c, "insert into public.projects (name) values ('Coleção de verão') returning id")).id;
+        await c.query("insert into public.links (from_type, from_id, to_type, to_id) values ('nota', $1, 'projeto', $2)", [note, proj]);
+        // Savepoint: o erro esperado não pode abortar a transação que vai ser gravada.
+        await c.query("savepoint dup");
+        await expectSqlError("23505", () => c.query("insert into public.links (from_type, from_id, to_type, to_id) values ('nota', $1, 'projeto', $2)", [note, proj]));
+        await c.query("rollback to savepoint dup");
+        return { note, proj };
+      },
+      { commit: true },
+    );
+    // B não liga nada a registros de A (nem vê as ligações).
+    await expectSqlError("P0001", () =>
+      asUser(USER_B, async (c) => {
+        const mine = (await one<{ id: string }>(c, "insert into public.notes (title) values ('minha') returning id")).id;
+        await c.query("insert into public.links (from_type, from_id, to_type, to_id) values ('nota', $1, 'projeto', $2)", [mine, ids.proj]);
+      }),
+    );
+    await expectSqlError("23514", () => asUser(USER_A, (c) => c.query("insert into public.links (from_type, from_id, to_type, to_id) values ('nota', $1, 'nota', $1)", [ids.note])));
+    const left = await asUser(USER_A, async (c) => {
+      await c.query("delete from public.projects where id = $1", [ids.proj]);
+      return (await one<{ n: number }>(c, "select count(*)::int n from public.links where from_id = $1", [ids.note])).n;
+    });
+    expect(left).toBe(0);
+    const seen = await asUser(USER_B, async (c) => (await one<{ n: number }>(c, "select count(*)::int n from public.notes where id = $1", [ids.note])).n);
+    expect(seen).toBe(0);
+  });
+
+  it("notas: tipo e status válidos", async () => {
+    await expectSqlError("23514", () => asUser(USER_A, (c) => c.query("insert into public.notes (title, kind) values ('x', 'foto')")));
+    await expectSqlError("23514", () => asUser(USER_A, (c) => c.query("insert into public.notes (title) values ('')")));
   });
 });

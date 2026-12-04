@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { IdeaList } from "@/components/lists/idea-list";
+import { redirect } from "next/navigation";
 import { ProjectList, type ProjectCard } from "@/components/lists/project-list";
 import { ReminderList } from "@/components/lists/reminder-list";
 import { ShoppingList } from "@/components/lists/shopping-list";
 import { TaskList } from "@/components/tasks/task-list";
 import { getAppContext } from "@/lib/app-context";
 import { areaViewOf, toAreaView } from "@/lib/calendar/views";
-import { listIdeas, listReminders, listShopping } from "@/lib/db/capture";
+import { listReminders, listShopping } from "@/lib/db/capture";
 import { dailyMaintenance } from "@/lib/db/day";
 import { timed } from "@/lib/perf/timing";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -22,7 +22,6 @@ export const metadata: Metadata = { title: "Tarefas e projetos" };
 const TABS = [
   { id: "tarefas", label: "Tarefas" },
   { id: "projetos", label: "Projetos" },
-  { id: "ideias", label: "Ideias" },
   { id: "compras", label: "Compras" },
   { id: "lembretes", label: "Lembretes" },
 ] as const;
@@ -35,8 +34,6 @@ async function loadTab(db: SupabaseClient, tab: Tab, today: string) {
       return { tab, tasks: await listTasks(db, ["na_fila", "agendada", "concluida"]) } as const;
     case "projetos":
       return { tab, tasks: await listTasks(db) } as const;
-    case "ideias":
-      return { tab, ideas: await listIdeas(db) } as const;
     case "compras":
       return { tab, items: await listShopping(db) } as const;
     default:
@@ -47,7 +44,9 @@ async function loadTab(db: SupabaseClient, tab: Tab, today: string) {
 export default async function TarefasPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const ctx = await getAppContext();
   if (ctx.status !== "ok") return null;
-  const aba = ((await searchParams).aba ?? "tarefas") as Tab;
+  const aba = ((await searchParams).aba ?? "tarefas") as Tab | "ideias";
+  // As ideias viraram notas do tipo "ideia" (decisão 75).
+  if (aba === "ideias") redirect("/notas?tipo=ideia");
   const tab: Tab = TABS.some((t) => t.id === aba) ? aba : "tarefas";
   const today = nowInTimezone(ctx.timezone).date;
   // Áreas, projetos e o conteúdo da aba numa rodada só (decisão 53).
@@ -65,8 +64,6 @@ export default async function TarefasPage({ searchParams }: { searchParams: Prom
       return { id: p.id, name: p.name, status: p.status, goal: p.goal, area: areaViewOf(p.areaId, allAreas), total: steps.length, done: steps.filter((t) => t.status === "concluida").length };
     });
     content = <ProjectList projects={cards} areas={areas} />;
-  } else if (data.tab === "ideias") {
-    content = <IdeaList ideas={data.ideas} areas={areas} projects={projects} />;
   } else if (data.tab === "compras") {
     content = <ShoppingList items={data.items} />;
   } else {
@@ -77,7 +74,7 @@ export default async function TarefasPage({ searchParams }: { searchParams: Prom
     <div className="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-4">
       <div>
         <h1 className="text-3xl">Tarefas e projetos</h1>
-        <p className="text-sm text-muted-foreground">Tarefas soltas, projetos com fim, banco de ideias, compras e lembretes.</p>
+        <p className="text-sm text-muted-foreground">Tarefas soltas, projetos com fim, compras e lembretes. As ideias estão em Notas.</p>
       </div>
       <nav aria-label="Seções" className="flex gap-1 overflow-x-auto border-b">
         {TABS.map((t) => (

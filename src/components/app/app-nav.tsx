@@ -9,6 +9,7 @@ import {
   LogOut,
   Map as MapIcon,
   Menu,
+  NotebookPen,
   Plus,
   Sun,
   Timer,
@@ -68,6 +69,10 @@ const GROUPS: NavGroup[] = [
         match: (p, aba) => starts(p, "/projetos") || (starts(p, "/tarefas") && aba === "projetos"),
       },
     ],
+  },
+  {
+    title: "Segundo cérebro",
+    links: [{ href: "/notas", label: "Notas", icon: NotebookPen, dot: "bg-broto", match: (p) => starts(p, "/notas") }],
   },
 ];
 

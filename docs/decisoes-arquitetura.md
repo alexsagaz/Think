@@ -233,6 +233,14 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
 72. **Ordem de entrega após a Fase 1.2** (combinada com a usuária em 04/12): (1) rotina por capacidade e Hoje novo; (2) planejamento da semana por capacidade, que substitui o ritual de 4 passos (ele dependia dos blocos desativados); (3) captura universal e notas; (4) Visão geral, registro de humor e busca `Ctrl/Cmd+K`.
 73. **Hábitos iniciais** (ajustáveis em Rotinas): "Páginas matinais" 5× por semana (no app, o bloco de fim de semana estava desligado) e "Academia / exercício" 3× por semana. O 3× é **hipótese de partida**: a usuária disse que a academia não tem horário fixo, mas não disse a frequência.
 74. **A rotina-base continua no cadastro de contas novas** (só existe a conta da usuária e os cadastros estão fechados). Ela serve aos testes de banco. Se um dia abrir cadastro, o padrão passa a ser a configuração flexível.
+75. **Notas e captura (entrega 1.5, aplica as decisões 64 e 68):**
+    - tabela `notes` com quatro tipos: nota, ideia, link (com endereço) e pensamento. O corpo é Markdown, editado com salvamento automático e exportado como `.md`;
+    - as **ideias viraram notas do tipo "ideia"** (dados copiados na migração). A aba "Ideias" de Tarefas leva para `/notas?tipo=ideia`. A tabela `ideas` fica só como histórico, sem uso no app;
+    - **ligações** (`links`) entre nota, tarefa e projeto valem nos dois sentidos. O par é gravado numa ordem fixa, então não há ligação duplicada invertida. Ligações somem junto com o registro apagado (gatilho) e só ligam registros da própria conta;
+    - "virar tarefa" e "virar projeto" a partir de uma nota criam o registro e já deixam ligado à nota, que continua guardada;
+    - a triagem ganhou **"manter como nota"** e **"arquivar"**. Arquivados ficam visíveis no fim da Caixa de entrada e podem voltar para a triagem;
+    - a captura rápida ganhou o modo **Nota** (com tipo escolhível; se o texto for um endereço web, vira link). A entrada livre continua indo para a Caixa de entrada;
+    - anexos (foto e arquivo) ficam para depois, com o Storage.
 
 ## Lacunas abertas
 

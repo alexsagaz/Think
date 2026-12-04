@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderPlus, Inbox, Lightbulb, ListTodo } from "lucide-react";
+import { FolderPlus, Inbox, Lightbulb, ListTodo, NotebookPen } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { addInboxAction } from "@/app/(app)/capture-actions";
@@ -11,10 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import type { Project } from "@/lib/db/schemas";
-import { IdeaFormDialog } from "./idea-form-dialog";
+import { NoteFormDialog } from "@/components/notes/note-form-dialog";
 import { ProjectFormDialog } from "./project-form-dialog";
 
-type Mode = null | "tarefa" | "projeto" | "ideia";
+type Mode = null | "tarefa" | "projeto" | "ideia" | "nota";
 
 function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
@@ -22,8 +22,8 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 /**
- * Captura em quatro modos: entrada livre (vai para a Caixa de entrada, sem decidir nada)
- * ou direto como tarefa, projeto ou ideia.
+ * Captura em cinco modos: entrada livre (vai para a Caixa de entrada, sem decidir nada)
+ * ou direto como tarefa, projeto, ideia ou nota (decisão 75; um endereço web vira link).
  */
 export function CaptureBar({ areas, projects }: { areas: AreaView[]; projects: Project[] }) {
   const [text, setText] = useState("");
@@ -95,6 +95,9 @@ export function CaptureBar({ areas, projects }: { areas: AreaView[]; projects: P
       <Button type="button" size="sm" variant="outline" onClick={() => open("ideia")}>
         <Lightbulb /> Ideia
       </Button>
+      <Button type="button" size="sm" variant="outline" onClick={() => open("nota")}>
+        <NotebookPen /> Nota
+      </Button>
     </div>
   );
 
@@ -128,7 +131,7 @@ export function CaptureBar({ areas, projects }: { areas: AreaView[]; projects: P
         <DialogContent className="top-[30%] sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Capturar</DialogTitle>
-            <DialogDescription>Escreva e escolha: entrada livre (decide depois) ou já como tarefa, projeto ou ideia.</DialogDescription>
+            <DialogDescription>Escreva e escolha: entrada livre (decide depois) ou já como tarefa, projeto, ideia ou nota.</DialogDescription>
           </DialogHeader>
           {field("min-h-20 rounded-2xl bg-card text-base")}
           {buttons}
@@ -137,7 +140,7 @@ export function CaptureBar({ areas, projects }: { areas: AreaView[]; projects: P
 
       <TaskFormDialog open={mode === "tarefa"} onOpenChange={done} task={null} projects={projects} areas={areas} initialTitle={text} />
       <ProjectFormDialog open={mode === "projeto"} onOpenChange={done} areas={areas} initialName={text} />
-      <IdeaFormDialog open={mode === "ideia"} onOpenChange={done} areas={areas} initialTitle={text} />
+      <NoteFormDialog open={mode === "ideia" || mode === "nota"} onOpenChange={done} areas={areas} initialText={text} initialKind={mode === "ideia" ? "ideia" : "nota"} />
     </>
   );
 }

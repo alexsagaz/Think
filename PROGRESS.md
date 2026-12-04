@@ -119,6 +119,16 @@
   - barra inferior no celular com a captura no centro e o menu "Mais".
   - Testes: tsc, 98 unitários e build passaram.
 - A Visão geral, a busca e a captura universal mudaram de lugar na fila (decisão 72).
+- **1.5 Captura universal e notas** ✅ (04/12, decisão 75):
+  - tela **Notas** (`/notas`): busca, filtro por tipo (nota, ideia, link, pensamento, arquivadas) e por área, notas fixadas no topo;
+  - **editor** (`/notas/[id]`): Markdown com "Escrever" e "Ver", salvamento automático, fixar, arquivar, exportar `.md`, excluir, "virar tarefa" e "virar projeto";
+  - **ligações** entre nota, tarefa e projeto, visíveis dos dois lados. O projeto mostra as notas dele e cria nota já ligada;
+  - as **ideias viraram notas** (a aba Ideias de Tarefas leva para Notas);
+  - **captura**: novo modo Nota (endereço web vira link);
+  - **triagem**: "nota" e "arquivar", com os arquivados no fim da Caixa de entrada e a opção de voltar;
+  - migração `20261204000002_notas.sql` aplicada em produção e conferida (tabelas, 8 políticas, 4 gatilhos, triagem nova);
+  - testes: tsc ok, 113 unitários, 45 de banco e build ok. Prévia sem transbordar em 320, 390 e 1280 px;
+  - falta: anexos (foto e arquivo), com o Storage.
 
 ## Personal OS — Fase 2: rotina por capacidade (04/12/2026, no ar)
 - **Confirmado pela usuária (04/12):** trabalho de segunda a sábado, das 08:00 às 14:00; os blocos antigos saem e entra a configuração por capacidade (decisão 70).
@@ -134,7 +144,7 @@
   - **Tarefas e projetos:** "encaixar num bloco" virou "planejar para um dia".
 - **2.2 Planejar a semana** ✅: resumo da semana anterior, foco da semana e os 7 dias com nível de capacidade, carga, âncoras e tempo de casa; tarefas por dia e a fila sem dia. Substitui o ritual de 4 passos (decisão 72). O Comprometimento passou a ler o plano do dia e os hábitos novos.
 - **Testes:** tsc ok, 107 unitários, 42 de banco e build ok. Prévia local com dados de exemplo, sem transbordar em 320, 390 e 1280 px.
-- Depois: captura universal e notas (1.5), Visão geral, humor e busca (1.3 e 1.4).
+- Depois: Visão geral, humor e busca (1.3 e 1.4).
 
 **Pendências reais**
 - ~~Token de gerenciamento do Supabase~~: renovado pela usuária em 04/12.

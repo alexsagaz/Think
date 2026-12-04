@@ -150,3 +150,31 @@
 @media (prefers-reduced-motion: reduce) {
   [class*="animate-[bloom"] { animation: none !important; }
 }
+
+/* Texto das notas em Markdown (decisão 75). Sem plugin de tipografia: só o necessário. */
+.md {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.md > * + * { margin-top: 0.75em; }
+.md h1, .md h2, .md h3, .md h4 { font-weight: 800; line-height: 1.25; margin-top: 1.2em; }
+.md h1 { font-size: 1.6rem; }
+.md h2 { font-size: 1.3rem; }
+.md h3 { font-size: 1.1rem; }
+.md > :first-child { margin-top: 0; }
+.md a { text-decoration: underline; text-underline-offset: 2px; text-decoration-color: #E0245E; }
+.md ul { list-style: disc; padding-left: 1.4em; }
+.md ol { list-style: decimal; padding-left: 1.4em; }
+.md li + li { margin-top: 0.25em; }
+.md li > ul, .md li > ol { margin-top: 0.25em; }
+.md li.task-list-item { list-style: none; }
+.md li.task-list-item > input[type="checkbox"] { margin-left: -1.3em; margin-right: 0.4em; accent-color: #E0245E; }
+.md blockquote { border-left: 3px solid #FB78A5; padding-left: 0.9em; color: var(--muted-foreground); }
+.md code { background: var(--soft); border-radius: 0.3em; padding: 0.1em 0.35em; font-size: 0.9em; }
+.md pre { background: var(--soft); border-radius: 0.75rem; padding: 0.8em 1em; overflow-x: auto; }
+.md pre code { background: none; padding: 0; }
+.md hr { border: 0; border-top: 1px dotted var(--rule); }
+.md table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 0.92em; }
+.md th, .md td { border: 1px solid var(--rule); padding: 0.3em 0.6em; text-align: left; }
+.md th { background: var(--soft); }
+.md img { max-width: 100%; border-radius: 0.75rem; }
