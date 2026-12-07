@@ -1,16 +1,42 @@
 "use client";
 
-import { ArrowRight, Check, Clock, ListPlus, Play, Plus, Undo2, X } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Clock,
+  ListPlus,
+  Play,
+  Plus,
+  Undo2,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { startTransition, useMemo, useOptimistic, useState } from "react";
 import { toast } from "sonner";
 import { setTaskStatusAction } from "@/app/(app)/task-actions";
-import { planTaskAction, quickPlanAction, setDayCapacityAction } from "@/app/(app)/today-actions";
+import {
+  planTaskAction,
+  quickPlanAction,
+  setDayCapacityAction,
+} from "@/app/(app)/today-actions";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { formatMinutes, formatShortDate, WEEKDAY_SHORT } from "@/lib/labels";
-import { CAPACITY_LABEL, CAPACITY_LEVELS, capacityMinutes, planLoad, type CapacityLevel, type CapacitySettings } from "@/lib/scheduler/flex";
+import {
+  CAPACITY_LABEL,
+  CAPACITY_LEVELS,
+  capacityMinutes,
+  planLoad,
+  type CapacityLevel,
+  type CapacitySettings,
+} from "@/lib/scheduler/flex";
 import { addDays, isoWeekday } from "@/lib/scheduler/time";
 import { cn } from "@/lib/utils";
 
@@ -55,18 +81,39 @@ function reduce(s: State, p: Patch): State {
     case "level":
       return { ...s, level: p.level };
     case "done":
-      return { ...s, planned: s.planned.map((t) => (t.id === p.id ? { ...t, done: p.done } : t)) };
+      return {
+        ...s,
+        planned: s.planned.map((t) =>
+          t.id === p.id ? { ...t, done: p.done } : t,
+        ),
+      };
     case "time":
-      return { ...s, planned: s.planned.map((t) => (t.id === p.id ? { ...t, plannedTime: p.time } : t)) };
+      return {
+        ...s,
+        planned: s.planned.map((t) =>
+          t.id === p.id ? { ...t, plannedTime: p.time } : t,
+        ),
+      };
     case "toQueue": {
       const t = find(p.id);
       const rest = without(p.id);
-      return t ? { ...s, ...rest, queue: [{ ...t, plannedFor: null, plannedTime: null }, ...rest.queue] } : s;
+      return t
+        ? {
+            ...s,
+            ...rest,
+            queue: [
+              { ...t, plannedFor: null, plannedTime: null },
+              ...rest.queue,
+            ],
+          }
+        : s;
     }
     case "toPlan": {
       const t = find(p.id);
       const rest = without(p.id);
-      return t ? { ...s, ...rest, planned: [...rest.planned, { ...t, done: false }] } : s;
+      return t
+        ? { ...s, ...rest, planned: [...rest.planned, { ...t, done: false }] }
+        : s;
     }
     case "drop":
       return { ...s, ...without(p.id) };
@@ -77,7 +124,11 @@ function reduce(s: State, p: Patch): State {
 
 function sortPlanned(list: PlanTaskView[]) {
   // Feitas no fim; com horário antes, por horário; o resto na ordem do plano.
-  return [...list].sort((a, b) => Number(a.done) - Number(b.done) || (a.plannedTime ?? "99").localeCompare(b.plannedTime ?? "99"));
+  return [...list].sort(
+    (a, b) =>
+      Number(a.done) - Number(b.done) ||
+      (a.plannedTime ?? "99").localeCompare(b.plannedTime ?? "99"),
+  );
 }
 
 const LEVEL_STYLE: Record<CapacityLevel, string> = {
@@ -105,17 +156,28 @@ export function DayPlan({
   queue: PlanTaskView[];
   overdue: PlanTaskView[];
 }) {
-  const [state, apply] = useOptimistic<State, Patch>({ level: serverLevel, planned, queue, overdue }, reduce);
+  const [state, apply] = useOptimistic<State, Patch>(
+    { level: serverLevel, planned, queue, overdue },
+    reduce,
+  );
   const [picking, setPicking] = useState(false);
   const [title, setTitle] = useState("");
   const [estimate, setEstimate] = useState("");
   const [timeFor, setTimeFor] = useState<string | null>(null);
 
-  const run = (patch: Patch, action: () => Promise<{ ok: boolean; error?: string; message?: string }>, success?: string) =>
+  const run = (
+    patch: Patch,
+    action: () => Promise<{ ok: boolean; error?: string; message?: string }>,
+    success?: string,
+  ) =>
     startTransition(async () => {
       apply(patch);
       const r = await action();
-      if (!r.ok) toast.error(r.error ?? "Não foi possível salvar. A tela voltou ao estado anterior.");
+      if (!r.ok)
+        toast.error(
+          r.error ??
+            "Não foi possível salvar. A tela voltou ao estado anterior.",
+        );
       else if (success !== undefined) toast.success(r.message ?? success);
     });
 
@@ -142,26 +204,42 @@ export function DayPlan({
     };
     setTitle("");
     setEstimate("");
-    run({ type: "add", task: temp }, () => quickPlanAction({ title: t, date, estimatedMin: est }));
+    run({ type: "add", task: temp }, () =>
+      quickPlanAction({ title: t, date, estimatedMin: est }),
+    );
   };
 
   return (
-    <section aria-labelledby="plano" className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-3xl bg-card p-4 ring-1 ring-rule sm:p-5">
+    <section
+      aria-labelledby="plano"
+      className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-3xl bg-card p-4 ring-1 ring-rule sm:p-5"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="plano" className="text-xl">
           Plano do dia
         </h2>
-        <div className="flex rounded-full bg-soft p-1" role="radiogroup" aria-label="Capacidade do dia">
+        <div
+          className="flex rounded-full bg-soft p-1"
+          role="radiogroup"
+          aria-label="Capacidade do dia"
+        >
           {CAPACITY_LEVELS.map((l) => (
             <button
               key={l}
               type="button"
               role="radio"
               aria-checked={state.level === l}
-              onClick={() => state.level !== l && run({ type: "level", level: l }, () => setDayCapacityAction({ date, level: l }))}
+              onClick={() =>
+                state.level !== l &&
+                run({ type: "level", level: l }, () =>
+                  setDayCapacityAction({ date, level: l }),
+                )
+              }
               className={cn(
                 "rounded-full px-3 py-1 text-sm font-semibold transition-colors",
-                state.level === l ? cn(LEVEL_STYLE[l], "text-oliva-profundo shadow-sm") : "text-muted-foreground hover:text-foreground",
+                state.level === l
+                  ? cn(LEVEL_STYLE[l], "text-oliva-profundo shadow-sm")
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               {CAPACITY_LABEL[l]}
@@ -170,7 +248,11 @@ export function DayPlan({
         </div>
       </div>
 
-      <LoadBar plannedMin={load.plannedMin} capacityMin={load.capacityMin} level={state.level} />
+      <LoadBar
+        plannedMin={load.plannedMin}
+        capacityMin={load.capacityMin}
+        level={state.level}
+      />
       <p className="-mt-2 text-sm text-muted-foreground">
         {state.level === "folga"
           ? load.plannedMin > 0
@@ -181,7 +263,8 @@ export function DayPlan({
             : load.plannedMin === 0
               ? `Cabem até ${formatMinutes(load.capacityMin)} hoje. Puxe da fila ou escreva abaixo.`
               : `Cabe mais ${formatMinutes(load.remainingMin)}.`}
-        {load.unestimated > 0 && ` ${load.unestimated} sem estimativa (contei 30 min cada).`}
+        {load.unestimated > 0 &&
+          ` ${load.unestimated} sem estimativa (contei 30 min cada).`}
       </p>
 
       {list.length > 0 ? (
@@ -196,25 +279,54 @@ export function DayPlan({
             >
               <button
                 type="button"
-                aria-label={t.done ? `Desfazer: ${t.title}` : `Concluir: ${t.title}`}
+                aria-label={
+                  t.done ? `Desfazer: ${t.title}` : `Concluir: ${t.title}`
+                }
                 disabled={t.id.startsWith("tmp-")}
                 onClick={() =>
-                  run({ type: "done", id: t.id, done: !t.done }, () => setTaskStatusAction({ taskId: t.id, status: t.done ? "na_fila" : "concluida" }), t.done ? undefined : "Feito!")
+                  run(
+                    { type: "done", id: t.id, done: !t.done },
+                    () =>
+                      setTaskStatusAction({
+                        taskId: t.id,
+                        status: t.done ? "na_fila" : "concluida",
+                      }),
+                    t.done ? undefined : "Feito!",
+                  )
                 }
                 className={cn(
                   "grid size-7 shrink-0 place-items-center rounded-full border-2 transition-colors",
-                  t.done ? "animate-[bloom_.35s_ease-out] border-oliva bg-broto" : "border-oliva/60 hover:bg-broto/40",
+                  t.done
+                    ? "animate-[bloom_.35s_ease-out] border-oliva bg-broto"
+                    : "border-oliva/60 hover:bg-broto/40",
                 )}
               >
                 {t.done && <Check className="size-4" aria-hidden />}
               </button>
               <div className="min-w-0 flex-1">
-                <div className={cn("line-clamp-2 text-[15px] leading-snug font-semibold break-words sm:truncate", t.done && "line-through")}>{t.title}</div>
+                <div
+                  className={cn(
+                    "line-clamp-2 text-[15px] leading-snug font-semibold break-words sm:truncate",
+                    t.done && "line-through",
+                  )}
+                >
+                  {t.title}
+                </div>
                 <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-                  {t.plannedTime && <span className="font-semibold text-oliva-profundo">{t.plannedTime}</span>}
-                  {t.estimatedMin != null && <span>{formatMinutes(Math.max(t.estimatedMin - t.doneMin, 0))}</span>}
+                  {t.plannedTime && (
+                    <span className="font-semibold text-oliva-profundo">
+                      {t.plannedTime}
+                    </span>
+                  )}
+                  {t.estimatedMin != null && (
+                    <span>
+                      {formatMinutes(Math.max(t.estimatedMin - t.doneMin, 0))}
+                    </span>
+                  )}
                   {t.projectName && <span>{t.projectName}</span>}
-                  {t.deadline && <span>prazo {formatShortDate(t.deadline)}</span>}
+                  {t.deadline && (
+                    <span>prazo {formatShortDate(t.deadline)}</span>
+                  )}
                 </div>
               </div>
               {!t.done && !t.id.startsWith("tmp-") && (
@@ -230,21 +342,46 @@ export function DayPlan({
                       onBlur={(e) => {
                         setTimeFor(null);
                         const v = e.target.value || null;
-                        if (v !== t.plannedTime) run({ type: "time", id: t.id, time: v }, () => planTaskAction({ taskId: t.id, date, time: v }));
+                        if (v !== t.plannedTime)
+                          run({ type: "time", id: t.id, time: v }, () =>
+                            planTaskAction({ taskId: t.id, date, time: v }),
+                          );
                       }}
-                      onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+                      onKeyDown={(e) =>
+                        e.key === "Enter" &&
+                        (e.target as HTMLInputElement).blur()
+                      }
                     />
                   ) : (
-                    <Button size="icon-sm" variant="ghost" aria-label={`Horário de ${t.title}`} onClick={() => setTimeFor(t.id)}>
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={`Horário de ${t.title}`}
+                      onClick={() => setTimeFor(t.id)}
+                    >
                       <Clock />
                     </Button>
                   )}
-                  <Button size="icon-sm" variant="ghost" asChild aria-label={`Focar em ${t.title}`}>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    asChild
+                    aria-label={`Focar em ${t.title}`}
+                  >
                     <Link href={`/execucao?tarefa=${t.id}`}>
                       <Play />
                     </Link>
                   </Button>
-                  <Button size="icon-sm" variant="ghost" aria-label={`Tirar do plano: ${t.title}`} onClick={() => run({ type: "toQueue", id: t.id }, () => planTaskAction({ taskId: t.id, date: null }))}>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={`Tirar do plano: ${t.title}`}
+                    onClick={() =>
+                      run({ type: "toQueue", id: t.id }, () =>
+                        planTaskAction({ taskId: t.id, date: null }),
+                      )
+                    }
+                  >
                     <X />
                   </Button>
                 </div>
@@ -253,11 +390,14 @@ export function DayPlan({
           ))}
         </ul>
       ) : (
-        <p className="rounded-2xl bg-soft px-4 py-5 text-center text-sm text-muted-foreground">Nada no plano ainda.</p>
+        <p className="rounded-2xl bg-soft px-4 py-5 text-center text-sm text-muted-foreground">
+          Nada no plano ainda.
+        </p>
       )}
       {doneCount > 0 && (
         <p className="text-xs text-muted-foreground">
-          {doneCount} {doneCount === 1 ? "feita" : "feitas"} hoje. Parcial também é avanço.
+          {doneCount} {doneCount === 1 ? "feita" : "feitas"} hoje. Parcial
+          também é avanço.
         </p>
       )}
 
@@ -268,12 +408,32 @@ export function DayPlan({
           addQuick();
         }}
       >
-        <Input className="min-w-40 flex-1" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder="Tarefa nova para hoje…" aria-label="Tarefa nova para o plano" />
-        <Input className="w-24" inputMode="numeric" value={estimate} onChange={(e) => setEstimate(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="min" aria-label="Minutos estimados (opcional)" />
+        <Input
+          className="min-w-40 flex-1"
+          value={title}
+          maxLength={200}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Tarefa nova para hoje…"
+          aria-label="Tarefa nova para o plano"
+        />
+        <Input
+          className="w-24"
+          inputMode="numeric"
+          value={estimate}
+          onChange={(e) =>
+            setEstimate(e.target.value.replace(/\D/g, "").slice(0, 4))
+          }
+          placeholder="min"
+          aria-label="Minutos estimados (opcional)"
+        />
         <Button type="submit" disabled={!title.trim()}>
           <Plus /> Pôr no plano
         </Button>
-        <Button type="button" variant="outline" onClick={() => setPicking(true)}>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setPicking(true)}
+        >
           <ListPlus /> Puxar da fila ({state.queue.length})
         </Button>
       </form>
@@ -281,32 +441,94 @@ export function DayPlan({
       {state.overdue.length > 0 && (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-2 rounded-2xl bg-algodao/60 p-3">
           <h3 className="text-base font-bold">Para decidir</h3>
-          <p className="-mt-1 text-xs text-muted-foreground">Ficaram de outro dia. Nada volta sozinho: escolha o destino.</p>
+          <p className="-mt-1 text-xs text-muted-foreground">
+            Ficaram de outro dia. Nada volta sozinho: escolha o destino.
+          </p>
           <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
             {state.overdue.map((t) => (
-              <li key={t.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-card/80 px-3 py-2">
+              <li
+                key={t.id}
+                className="flex flex-wrap items-center gap-2 rounded-xl bg-card/80 px-3 py-2"
+              >
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-semibold">{t.title}</div>
+                  <div className="truncate text-sm font-semibold">
+                    {t.title}
+                  </div>
                   {t.plannedFor && (
                     <div className="text-xs text-muted-foreground">
-                      era para {WEEKDAY_SHORT[isoWeekday(t.plannedFor)]} {formatShortDate(t.plannedFor)}
+                      era para {WEEKDAY_SHORT[isoWeekday(t.plannedFor)]}{" "}
+                      {formatShortDate(t.plannedFor)}
                     </div>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-1">
-                  <Button size="xs" variant="secondary" onClick={() => run({ type: "toPlan", id: t.id }, () => planTaskAction({ taskId: t.id, date: today }))}>
+                  <Button
+                    size="xs"
+                    variant="secondary"
+                    onClick={() =>
+                      run({ type: "toPlan", id: t.id }, () =>
+                        planTaskAction({ taskId: t.id, date: today }),
+                      )
+                    }
+                  >
                     Hoje
                   </Button>
-                  <Button size="xs" variant="outline" onClick={() => run({ type: "drop", id: t.id }, () => planTaskAction({ taskId: t.id, date: tomorrow }), "")}>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={() =>
+                      run(
+                        { type: "drop", id: t.id },
+                        () => planTaskAction({ taskId: t.id, date: tomorrow }),
+                        "",
+                      )
+                    }
+                  >
                     Amanhã
                   </Button>
-                  <Button size="xs" variant="outline" onClick={() => run({ type: "toQueue", id: t.id }, () => planTaskAction({ taskId: t.id, date: null }))}>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={() =>
+                      run({ type: "toQueue", id: t.id }, () =>
+                        planTaskAction({ taskId: t.id, date: null }),
+                      )
+                    }
+                  >
                     <Undo2 /> Fila
                   </Button>
-                  <Button size="xs" variant="outline" onClick={() => run({ type: "drop", id: t.id }, () => setTaskStatusAction({ taskId: t.id, status: "concluida" }), "Registrado como feito.")}>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    onClick={() =>
+                      run(
+                        { type: "drop", id: t.id },
+                        () =>
+                          setTaskStatusAction({
+                            taskId: t.id,
+                            status: "concluida",
+                          }),
+                        "Registrado como feito.",
+                      )
+                    }
+                  >
                     <Check /> Fiz
                   </Button>
-                  <Button size="xs" variant="ghost" onClick={() => run({ type: "drop", id: t.id }, () => setTaskStatusAction({ taskId: t.id, status: "cancelada" }), "Cancelada.")}>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    onClick={() =>
+                      run(
+                        { type: "drop", id: t.id },
+                        () =>
+                          setTaskStatusAction({
+                            taskId: t.id,
+                            status: "cancelada",
+                          }),
+                        "Cancelada.",
+                      )
+                    }
+                  >
                     Cancelar
                   </Button>
                 </div>
@@ -322,13 +544,25 @@ export function DayPlan({
         queue={state.queue}
         remainingMin={load.remainingMin}
         capacityMin={capacityMinutes(state.level, settings)}
-        onPick={(id) => run({ type: "toPlan", id }, () => planTaskAction({ taskId: id, date }))}
+        onPick={(id) =>
+          run({ type: "toPlan", id }, () =>
+            planTaskAction({ taskId: id, date }),
+          )
+        }
       />
     </section>
   );
 }
 
-function LoadBar({ plannedMin, capacityMin, level }: { plannedMin: number; capacityMin: number; level: CapacityLevel }) {
+function LoadBar({
+  plannedMin,
+  capacityMin,
+  level,
+}: {
+  plannedMin: number;
+  capacityMin: number;
+  level: CapacityLevel;
+}) {
   const max = Math.max(plannedMin, capacityMin, 1);
   const fill = Math.min(plannedMin, capacityMin) / max;
   const over = Math.max(plannedMin - capacityMin, 0) / max;
@@ -343,7 +577,13 @@ function LoadBar({ plannedMin, capacityMin, level }: { plannedMin: number; capac
         aria-valuenow={plannedMin}
         aria-valuetext={`${formatMinutes(plannedMin)} de ${formatMinutes(capacityMin)}`}
       >
-        <div className={cn("absolute inset-y-0 left-0 rounded-full", LEVEL_STYLE[level])} style={{ width: `${fill * 100}%` }} />
+        <div
+          className={cn(
+            "absolute inset-y-0 left-0 rounded-full",
+            LEVEL_STYLE[level],
+          )}
+          style={{ width: `${fill * 100}%` }}
+        />
         {over > 0 && (
           <div
             className="absolute inset-y-0 rounded-r-full bg-[repeating-linear-gradient(45deg,#E0245E_0_6px,#FB78A5_6px_12px)]"
@@ -353,7 +593,11 @@ function LoadBar({ plannedMin, capacityMin, level }: { plannedMin: number; capac
       </div>
       <div className="flex justify-between text-xs font-semibold tabular-nums">
         <span>{formatMinutes(plannedMin)} planejado</span>
-        <span>{capacityMin > 0 ? `capacidade ${formatMinutes(capacityMin)}` : "folga"}</span>
+        <span>
+          {capacityMin > 0
+            ? `capacidade ${formatMinutes(capacityMin)}`
+            : "folga"}
+        </span>
       </div>
     </div>
   );
@@ -377,7 +621,12 @@ function QueuePicker({
   const [filter, setFilter] = useState("");
   const shown = useMemo(() => {
     const f = filter.trim().toLocaleLowerCase("pt-BR");
-    return queue.filter((t) => !f || t.title.toLocaleLowerCase("pt-BR").includes(f) || (t.projectName ?? "").toLocaleLowerCase("pt-BR").includes(f));
+    return queue.filter(
+      (t) =>
+        !f ||
+        t.title.toLocaleLowerCase("pt-BR").includes(f) ||
+        (t.projectName ?? "").toLocaleLowerCase("pt-BR").includes(f),
+    );
   }, [queue, filter]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -385,27 +634,65 @@ function QueuePicker({
         <DialogHeader>
           <DialogTitle>Puxar da fila</DialogTitle>
           <DialogDescription>
-            {capacityMin === 0 ? "Hoje está como folga." : remainingMin > 0 ? `Cabe mais ${formatMinutes(remainingMin)} hoje.` : "O plano já passou da capacidade."} Ordem: prazo e prioridade.
+            {capacityMin === 0
+              ? "Hoje está como folga."
+              : remainingMin > 0
+                ? `Cabe mais ${formatMinutes(remainingMin)} hoje.`
+                : "O plano já passou da capacidade."}{" "}
+            Ordem: prazo e prioridade.
           </DialogDescription>
         </DialogHeader>
-        <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filtrar…" aria-label="Filtrar a fila" />
+        <Input
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+          placeholder="Filtrar…"
+          aria-label="Filtrar a fila"
+        />
         {shown.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">{queue.length === 0 ? "A fila está vazia. Capture algo com N ou o botão +." : "Nada com esse filtro."}</p>
+          <p className="py-6 text-center text-sm text-muted-foreground">
+            {queue.length === 0
+              ? "A fila está vazia. Capture algo com N ou o botão +."
+              : "Nada com esse filtro."}
+          </p>
         ) : (
           <ul className="grid gap-1">
             {shown.map((t) => {
-              const rest = t.estimatedMin != null ? Math.max(t.estimatedMin - t.doneMin, 0) : null;
+              const rest =
+                t.estimatedMin != null
+                  ? Math.max(t.estimatedMin - t.doneMin, 0)
+                  : null;
               const fits = rest != null && rest <= remainingMin;
               return (
                 <li key={t.id}>
-                  <button type="button" onClick={() => onPick(t.id)} className="flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-soft">
+                  <button
+                    type="button"
+                    onClick={() => onPick(t.id)}
+                    className="flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left hover:bg-soft"
+                  >
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-semibold">{t.title}</div>
+                      <div className="truncate text-sm font-semibold">
+                        {t.title}
+                      </div>
                       <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-                        {rest != null ? <span className={cn(fits && "font-semibold text-oliva")}>{formatMinutes(rest)}{fits ? " · cabe" : ""}</span> : <span>sem estimativa</span>}
+                        {rest != null ? (
+                          <span
+                            className={cn(fits && "font-semibold text-oliva")}
+                          >
+                            {formatMinutes(rest)}
+                            {fits ? " · cabe" : ""}
+                          </span>
+                        ) : (
+                          <span>sem estimativa</span>
+                        )}
                         {t.projectName && <span>{t.projectName}</span>}
-                        {t.deadline && <span>prazo {formatShortDate(t.deadline)}</span>}
-                        {t.plannedFor && <span>planejada p/ {formatShortDate(t.plannedFor)}</span>}
+                        {t.deadline && (
+                          <span>prazo {formatShortDate(t.deadline)}</span>
+                        )}
+                        {t.plannedFor && (
+                          <span>
+                            planejada p/ {formatShortDate(t.plannedFor)}
+                          </span>
+                        )}
                       </div>
                     </div>
                     <ArrowRight className="size-4 shrink-0" aria-hidden />

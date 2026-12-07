@@ -270,6 +270,15 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
     - limite de 12 horas por bloco, para um bloco esquecido aberto não virar um dia inteiro;
     - fora por enquanto (decisão da usuária): agrupar tarefas no planejamento e um "volto por volta de".
 
+78. **Prioridades depois do uso (07/12/2026, respostas da usuária):**
+    - ordem dos pacotes: 1 (ajustes) → 2 (agenda mensal e planejar na agenda) → 4 (roteiro) → 3 (roda da vida) → 5 (IA). **Essenciais** para ela: ditado por voz, agenda, horário para casa e hábitos e a área Cuidados;
+    - o Pacote 1 vira duas entregas. **1a**: horário em casa, cuidados e hábitos, e ditado por voz. **1b**: histórico de humor, cores (paleta maior, cor personalizada e cor de projeto) e atalho "Mover para projeto";
+    - **Cuidados**: atividades recorrentes com tema `pessoal` (banho, dentes, skincare), configuradas como a Casa. O cartão do Hoje vira "Casa e cuidados". As duas atividades sem tema que ela já tinha criado (dentes e banho) passam para Cuidados;
+    - **horário**: casa e cuidados têm um horário padrão opcional (`preferred_time`) e, no dia, um horário só daquele dia (`recurring_occurrences.planned_time`), que vale mais. Hábitos ganham horário padrão opcional. No celular, o horário é escolhido tocando, não arrastando. O que tem horário entra na Linha do dia e no "Depois" da Visão geral;
+    - **ditado por voz**: reconhecimento de fala do próprio navegador (Web Speech API, `pt-BR`), sem IA e sem custo. Ele aparece na captura e nas notas só onde o navegador oferece o recurso. O suporte no iPhone precisa ser testado no aparelho;
+    - **roda da vida** (Pacote 3) usa as áreas que ela de fato usa: criatividade, casa e cuidado, relacionamentos, trabalho, saúde, finanças e estudos;
+    - **IA**: ver a resposta sobre "IA pessoal" no PROGRESS. A decisão fica para o Pacote 5.
+
 ## Lacunas abertas
 
 - ~~Tarefas domésticas sem bloco de tema `casa`~~: resolvido na decisão 36.

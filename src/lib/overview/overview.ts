@@ -162,23 +162,23 @@ export interface DayLineItem {
   start: number | null;
   end: number | null;
   title: string;
-  kind: "trabalho" | "compromisso" | "tarefa";
+  kind: "trabalho" | "compromisso" | "tarefa" | "casa" | "cuidado" | "habito";
   done: boolean;
 }
 
 /** Âncoras e tarefas com horário, em ordem; tarefas sem horário vão para o fim. */
 export function dayLine(
   anchors: readonly { id: string; title: string; start: number; end: number; kind: "trabalho" | "compromisso" }[],
-  tasks: readonly { id: string; title: string; time: number | null; estimatedMin: number | null; done: boolean }[],
+  tasks: readonly { id: string; title: string; time: number | null; estimatedMin: number | null; done: boolean; kind?: "tarefa" | "casa" | "cuidado" | "habito" }[],
 ): DayLineItem[] {
   const items: DayLineItem[] = [
     ...anchors.map((a) => ({ key: `a:${a.id}`, start: a.start, end: a.end, title: a.title, kind: a.kind, done: false })),
     ...tasks.map((t) => ({
-      key: `t:${t.id}`,
+      key: `${t.kind ?? "tarefa"}:${t.id}`,
       start: t.time,
       end: t.time !== null && t.estimatedMin ? t.time + t.estimatedMin : null,
       title: t.title,
-      kind: "tarefa" as const,
+      kind: t.kind ?? ("tarefa" as const),
       done: t.done,
     })),
   ];

@@ -87,7 +87,7 @@ export default async function HojePage() {
 
   const habitViews: HabitWeekView[] = habits
     .filter((h) => h.active)
-    .map((h) => ({ id: h.id, title: h.title, target: h.targetPerWeek, checked: [...(checks.get(h.id) ?? [])] }));
+    .map((h) => ({ id: h.id, title: h.title, target: h.targetPerWeek, checked: [...(checks.get(h.id) ?? [])], time: h.preferredTime }));
 
   const house = houseDueToday(activities, occurrences, today);
 
@@ -116,7 +116,7 @@ export default async function HojePage() {
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-5">
           <HabitsWeek habits={habitViews} week={week} today={today} />
-          <HouseToday items={house} />
+          <HouseToday items={house} defaults={Object.fromEntries(activities.map((a) => [a.id, a.preferredTime]))} />
           {reminders.length > 0 && (
             <section aria-labelledby="lembretes" className="grid grid-cols-[minmax(0,1fr)] gap-2 rounded-3xl bg-[#FFE7A3] p-4 sm:p-5">
               <h2 id="lembretes" className="text-xl">

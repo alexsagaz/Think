@@ -114,6 +114,8 @@ export interface Habit {
   areaId: string | null;
   active: boolean;
   position: number;
+  /** Horário padrão "HH:MM" (decisão 78), opcional. */
+  preferredTime: string | null;
 }
 
 export interface HabitDay {
@@ -149,8 +151,17 @@ export function habitWeek(habit: Habit, checkedDates: ReadonlySet<string>, week:
 
 export type HouseStatus = "pendente" | "feita";
 
+/** Casa ou cuidado pessoal (decisão 78): cuidado é a atividade com tema `pessoal`. */
+export type HouseKind = "casa" | "cuidado";
+export const houseKindOf = (a: Pick<RecurringActivity, "theme">): HouseKind => (a.theme === "pessoal" ? "cuidado" : "casa");
+
 export interface HouseDue {
   activityId: string;
+  kind: HouseKind;
+  /** Horário do dia "HH:MM": o só de hoje vale mais que o padrão. */
+  time: string | null;
+  /** O horário veio só deste dia (pode ser limpo para voltar ao padrão). */
+  timeIsToday: boolean;
   title: string;
   durationMin: number;
   areaId: string | null;
@@ -189,6 +200,9 @@ export function houseDueToday(
     if (resolved && !(feita && occ.plannedDate === today)) continue;
     out.push({
       activityId: a.id,
+      kind: houseKindOf(a),
+      time: occ?.plannedTime ?? a.preferredTime,
+      timeIsToday: Boolean(occ?.plannedTime),
       title: a.title,
       durationMin: a.durationMin,
       areaId: a.areaId,
@@ -197,5 +211,12 @@ export function houseDueToday(
       status: feita ? "feita" : "pendente",
     });
   }
-  return out.sort((x, y) => Number(x.status === "feita") - Number(y.status === "feita") || x.dueDate.localeCompare(y.dueDate) || x.title.localeCompare(y.title));
+  // Pendentes primeiro; entre elas, as com horário na ordem do relógio.
+  return out.sort(
+    (x, y) =>
+      Number(x.status === "feita") - Number(y.status === "feita") ||
+      (x.time ?? "99").localeCompare(y.time ?? "99") ||
+      x.dueDate.localeCompare(y.dueDate) ||
+      x.title.localeCompare(y.title),
+  );
 }

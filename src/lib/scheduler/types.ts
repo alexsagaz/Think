@@ -108,6 +108,8 @@ export interface RecurringActivity {
   notes: string | null;
   active: boolean;
   areaId: string | null;
+  /** Horário padrão "HH:MM" (decisão 78), opcional. */
+  preferredTime: string | null;
 }
 
 export interface UserPreferences {
@@ -196,4 +198,6 @@ export interface Occurrence {
   originalDate: string;
   plannedDate: string;
   status: OccurrenceStatus;
+  /** Horário só deste dia "HH:MM" (decisão 78). */
+  plannedTime: string | null;
 }

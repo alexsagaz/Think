@@ -7,10 +7,19 @@ import { createNoteAction } from "@/app/(app)/notes-actions";
 import { AreaSelect } from "@/components/areas/area-ui";
 import type { AreaView } from "@/components/calendar/types";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DictateButton } from "@/components/app/dictate-button";
+import { appendDictation } from "@/lib/voice/dictation";
 import type { LinkType, NoteKind } from "@/lib/db/notes";
 import { looksLikeUrl, NoteKindPicker } from "./note-kind";
 
@@ -60,21 +69,43 @@ export function NoteFormDialog({
     // Texto longo: a primeira linha vira título e o resto vai para o corpo.
     const [head = "", ...rest] = isUrl ? [""] : t.split("\n");
     setTitle(head.slice(0, 200));
-    setBody([head.length > 200 ? head.slice(200) : "", ...rest].join("\n").trim());
+    setBody(
+      [head.length > 200 ? head.slice(200) : "", ...rest].join("\n").trim(),
+    );
     setAreaId(null);
   }, [open, initialText, initialKind]);
 
   const save = () =>
     start(async () => {
-      const finalTitle = title.trim() || (kind === "link" ? url.trim().replace(/^https?:\/\//i, "").slice(0, 200) : "");
-      const r = await createNoteAction({ title: finalTitle, body, kind, url: kind === "link" ? url : null, areaId, linkTo });
+      const finalTitle =
+        title.trim() ||
+        (kind === "link"
+          ? url
+              .trim()
+              .replace(/^https?:\/\//i, "")
+              .slice(0, 200)
+          : "");
+      const r = await createNoteAction({
+        title: finalTitle,
+        body,
+        kind,
+        url: kind === "link" ? url : null,
+        areaId,
+        linkTo,
+      });
       if (!r.ok) {
         toast.error(r.error);
         return;
       }
       onOpenChange(false);
       if (openAfter) router.push(`/notas/${r.id}`);
-      else toast.success(r.message ?? "Nota guardada.", { action: { label: "Abrir", onClick: () => router.push(`/notas/${r.id}`) } });
+      else
+        toast.success(r.message ?? "Nota guardada.", {
+          action: {
+            label: "Abrir",
+            onClick: () => router.push(`/notas/${r.id}`),
+          },
+        });
     });
 
   return (
@@ -95,26 +126,67 @@ export function NoteFormDialog({
           {kind === "link" && (
             <div className="grid gap-1.5">
               <Label htmlFor="nota-url">Endereço</Label>
-              <Input id="nota-url" type="url" inputMode="url" placeholder="https://" maxLength={2000} value={url} onChange={(e) => setUrl(e.target.value)} />
+              <Input
+                id="nota-url"
+                type="url"
+                inputMode="url"
+                placeholder="https://"
+                maxLength={2000}
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+              />
             </div>
           )}
           <div className="grid gap-1.5">
-            <Label htmlFor="nota-titulo">Título{kind === "link" ? " (opcional)" : ""}</Label>
-            <Input id="nota-titulo" autoFocus={kind !== "link"} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
+            <Label htmlFor="nota-titulo">
+              Título{kind === "link" ? " (opcional)" : ""}
+            </Label>
+            <Input
+              id="nota-titulo"
+              autoFocus={kind !== "link"}
+              maxLength={200}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+            />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor="nota-corpo">Texto (opcional, aceita Markdown)</Label>
-            <Textarea id="nota-corpo" rows={4} maxLength={100000} value={body} onChange={(e) => setBody(e.target.value)} />
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="nota-corpo">
+                Texto (opcional, aceita Markdown)
+              </Label>
+              <DictateButton
+                onText={(t) =>
+                  setBody((cur) => appendDictation(cur, t, 100000))
+                }
+              />
+            </div>
+            <Textarea
+              id="nota-corpo"
+              rows={4}
+              maxLength={100000}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
           </div>
           <div className="grid gap-1.5">
             <Label>Área</Label>
             <AreaSelect areas={areas} value={areaId} onChange={setAreaId} />
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
               Cancelar
             </Button>
-            <Button type="submit" disabled={pending || (kind === "link" ? !url.trim() && !title.trim() : !title.trim())}>
+            <Button
+              type="submit"
+              disabled={
+                pending ||
+                (kind === "link" ? !url.trim() && !title.trim() : !title.trim())
+              }
+            >
               Guardar
             </Button>
           </DialogFooter>

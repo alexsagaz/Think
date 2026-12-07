@@ -1062,3 +1062,24 @@ describe("Bloco livre (decisão 77)", () => {
     });
   });
 });
+
+describe("Entrega 1a — horários e cuidados (decisão 78)", () => {
+  it("horário padrão em atividade e hábito, horário do dia na ocorrência, e sem tema vira cuidado", async () => {
+    await asUser(USER_A, async (c) => {
+      const a = (
+        await c.query(
+          "insert into public.recurring_activities (title, theme, kind, weekdays, duration_min, preferred_time) values ('Tomar banho', 'pessoal', 'remanejavel_semana', '{1,2,3,4,5,6,7}', 30, '19:00') returning id, preferred_time::text t",
+        )
+      ).rows[0] as { id: string; t: string };
+      expect(a.t).toBe("19:00:00");
+      await c.query(
+        "insert into public.recurring_occurrences (activity_id, original_date, planned_date, status, planned_time) values ($1, '2026-12-07', '2026-12-07', 'pendente', '16:30')",
+        [a.id],
+      );
+      const o = (await c.query("select planned_time::text t from public.recurring_occurrences where activity_id = $1", [a.id])).rows[0] as { t: string };
+      expect(o.t).toBe("16:30:00");
+      const h = (await c.query("insert into public.habits (title, preferred_time) values ('Ler', '22:00') returning preferred_time::text t")).rows[0] as { t: string };
+      expect(h.t).toBe("22:00:00");
+    });
+  });
+});

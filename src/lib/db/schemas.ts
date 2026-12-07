@@ -96,6 +96,7 @@ export const recurringRowSchema = z
     notes: z.string().nullable(),
     active: z.boolean(),
     area_id: z.uuid().nullable().optional(),
+    preferred_time: z.string().nullable().optional(),
   })
   .transform(
     (r): RecurringActivity => ({
@@ -111,6 +112,7 @@ export const recurringRowSchema = z
       notes: r.notes,
       active: r.active,
       areaId: r.area_id ?? null,
+      preferredTime: r.preferred_time ? r.preferred_time.slice(0, 5) : null,
     }),
   );
 
@@ -313,6 +315,7 @@ export const occurrenceRowSchema = z
     original_date: isoDate,
     planned_date: isoDate,
     status: z.enum(OCCURRENCE_STATUSES),
+    planned_time: z.string().nullable().optional(),
   })
   .transform(
     (r): Occurrence => ({
@@ -321,6 +324,7 @@ export const occurrenceRowSchema = z
       originalDate: r.original_date,
       plannedDate: r.planned_date,
       status: r.status,
+      plannedTime: r.planned_time ? r.planned_time.slice(0, 5) : null,
     }),
   );
 

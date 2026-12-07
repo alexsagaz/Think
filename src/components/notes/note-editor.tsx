@@ -1,24 +1,61 @@
 "use client";
 
-import { Archive, ArchiveRestore, Download, ExternalLink, FolderPlus, ListTodo, Pin, PinOff, Trash2 } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  Download,
+  ExternalLink,
+  FolderPlus,
+  ListTodo,
+  Pin,
+  PinOff,
+  Trash2,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
-import { startTransition, useCallback, useEffect, useRef, useState, useTransition } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { toast } from "sonner";
-import { convertNoteAction, deleteNoteAction, saveNoteAction, setNoteFlagsAction } from "@/app/(app)/notes-actions";
+import {
+  convertNoteAction,
+  deleteNoteAction,
+  saveNoteAction,
+  setNoteFlagsAction,
+} from "@/app/(app)/notes-actions";
 import { AreaSelect } from "@/components/areas/area-ui";
 import type { AreaView } from "@/components/calendar/types";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { DictateButton } from "@/components/app/dictate-button";
+import { appendDictation } from "@/lib/voice/dictation";
 import type { Note, NoteKind } from "@/lib/db/notes";
 import { noteSlug, noteToMarkdown } from "@/lib/notes/export";
 import { cn } from "@/lib/utils";
 import { Markdown } from "./markdown";
 import { NoteKindPicker } from "./note-kind";
 
-type Draft = { title: string; body: string; kind: NoteKind; url: string; areaId: string | null };
+type Draft = {
+  title: string;
+  body: string;
+  kind: NoteKind;
+  url: string;
+  areaId: string | null;
+};
 type SaveState = "salvo" | "pendente" | "salvando" | "erro" | "sem-titulo";
 
 const SAVE_LABEL: Record<SaveState, string> = {
@@ -30,12 +67,31 @@ const SAVE_LABEL: Record<SaveState, string> = {
 };
 
 /** Editor da nota: Markdown com prévia, salvamento automático, ligações e ações (decisão 75). */
-export function NoteEditor({ note, areas, children }: { note: Note; areas: AreaView[]; children?: React.ReactNode }) {
+export function NoteEditor({
+  note,
+  areas,
+  children,
+}: {
+  note: Note;
+  areas: AreaView[];
+  children?: React.ReactNode;
+}) {
   const router = useRouter();
-  const [draft, setDraft] = useState<Draft>({ title: note.title, body: note.body, kind: note.kind, url: note.url ?? "", areaId: note.areaId });
-  const [view, setView] = useState<"escrever" | "ver">(note.body.trim() ? "ver" : "escrever");
+  const [draft, setDraft] = useState<Draft>({
+    title: note.title,
+    body: note.body,
+    kind: note.kind,
+    url: note.url ?? "",
+    areaId: note.areaId,
+  });
+  const [view, setView] = useState<"escrever" | "ver">(
+    note.body.trim() ? "ver" : "escrever",
+  );
   const [state, setState] = useState<SaveState>("salvo");
-  const [flags, setFlags] = useState({ archived: note.archived, pinned: note.pinned });
+  const [flags, setFlags] = useState({
+    archived: note.archived,
+    pinned: note.pinned,
+  });
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, startBusy] = useTransition();
 
@@ -57,7 +113,14 @@ export function NoteEditor({ note, areas, children }: { note: Note; areas: AreaV
     dirty.current = false;
     saving.current = true;
     setState("salvando");
-    const r = await saveNoteAction({ id: note.id, title: d.title, body: d.body, kind: d.kind, url: d.kind === "link" ? d.url : null, areaId: d.areaId });
+    const r = await saveNoteAction({
+      id: note.id,
+      title: d.title,
+      body: d.body,
+      kind: d.kind,
+      url: d.kind === "link" ? d.url : null,
+      areaId: d.areaId,
+    });
     saving.current = false;
     if (!r.ok) {
       dirty.current = true;
@@ -116,8 +179,14 @@ export function NoteEditor({ note, areas, children }: { note: Note; areas: AreaV
         toast.error(r.error);
         return;
       }
-      const href = to === "tarefa" ? `/execucao?tarefa=${r.id}` : `/projetos/${r.id}`;
-      toast.success(r.message ?? "Feito.", { action: { label: to === "tarefa" ? "Ver" : "Abrir projeto", onClick: () => router.push(href) } });
+      const href =
+        to === "tarefa" ? `/execucao?tarefa=${r.id}` : `/projetos/${r.id}`;
+      toast.success(r.message ?? "Feito.", {
+        action: {
+          label: to === "tarefa" ? "Ver" : "Abrir projeto",
+          onClick: () => router.push(href),
+        },
+      });
     });
 
   const remove = () =>
@@ -133,9 +202,18 @@ export function NoteEditor({ note, areas, children }: { note: Note; areas: AreaV
     });
 
   const exportMd = () => {
-    const blob = new Blob([noteToMarkdown({ title: draft.title, url: draft.kind === "link" ? draft.url || null : null, body: draft.body })], {
-      type: "text/markdown;charset=utf-8",
-    });
+    const blob = new Blob(
+      [
+        noteToMarkdown({
+          title: draft.title,
+          url: draft.kind === "link" ? draft.url || null : null,
+          body: draft.body,
+        }),
+      ],
+      {
+        type: "text/markdown;charset=utf-8",
+      },
+    );
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `${noteSlug(draft.title)}.md`;
@@ -147,8 +225,19 @@ export function NoteEditor({ note, areas, children }: { note: Note; areas: AreaV
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <article className="grid grid-cols-[minmax(0,1fr)] content-start gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <NoteKindPicker value={draft.kind} onChange={(kind) => change({ kind })} />
-          <span role="status" className={cn("ml-auto text-xs", state === "erro" || state === "sem-titulo" ? "font-semibold text-framboesa" : "text-muted-foreground")}>
+          <NoteKindPicker
+            value={draft.kind}
+            onChange={(kind) => change({ kind })}
+          />
+          <span
+            role="status"
+            className={cn(
+              "ml-auto text-xs",
+              state === "erro" || state === "sem-titulo"
+                ? "font-semibold text-framboesa"
+                : "text-muted-foreground",
+            )}
+          >
             {SAVE_LABEL[state]}
           </span>
         </div>
@@ -160,7 +249,9 @@ export function NoteEditor({ note, areas, children }: { note: Note; areas: AreaV
           rows={1}
           maxLength={200}
           value={draft.title}
-          onChange={(e) => change({ title: e.target.value.replace(/\n/g, " ") })}
+          onChange={(e) =>
+            change({ title: e.target.value.replace(/\n/g, " ") })
+          }
           placeholder="Título"
           className="min-h-0 resize-none border-0 bg-transparent px-0 text-3xl leading-tight font-extrabold shadow-none focus-visible:ring-0 md:text-3xl"
         />
@@ -169,9 +260,22 @@ export function NoteEditor({ note, areas, children }: { note: Note; areas: AreaV
             <Label htmlFor="nota-url" className="sr-only">
               Endereço
             </Label>
-            <Input id="nota-url" type="url" inputMode="url" placeholder="https://" maxLength={2000} value={draft.url} onChange={(e) => change({ url: e.target.value })} />
+            <Input
+              id="nota-url"
+              type="url"
+              inputMode="url"
+              placeholder="https://"
+              maxLength={2000}
+              value={draft.url}
+              onChange={(e) => change({ url: e.target.value })}
+            />
             {/^https?:\/\//i.test(draft.url) && (
-              <Button asChild variant="outline" size="icon" aria-label="Abrir endereço em outra aba">
+              <Button
+                asChild
+                variant="outline"
+                size="icon"
+                aria-label="Abrir endereço em outra aba"
+              >
                 <a href={draft.url} target="_blank" rel="noreferrer noopener">
                   <ExternalLink />
                 </a>
@@ -180,7 +284,11 @@ export function NoteEditor({ note, areas, children }: { note: Note; areas: AreaV
           </div>
         )}
 
-        <div className="flex items-center gap-1" role="tablist" aria-label="Modo">
+        <div
+          className="flex items-center gap-1"
+          role="tablist"
+          aria-label="Modo"
+        >
           {(["escrever", "ver"] as const).map((v) => (
             <button
               key={v}
@@ -188,12 +296,27 @@ export function NoteEditor({ note, areas, children }: { note: Note; areas: AreaV
               role="tab"
               aria-selected={view === v}
               onClick={() => setView(v)}
-              className={cn("rounded-full px-3 py-1 text-sm font-semibold", view === v ? "bg-oliva-profundo text-creme" : "hover:bg-soft")}
+              className={cn(
+                "rounded-full px-3 py-1 text-sm font-semibold",
+                view === v ? "bg-oliva-profundo text-creme" : "hover:bg-soft",
+              )}
             >
               {v === "escrever" ? "Escrever" : "Ver"}
             </button>
           ))}
-          <span className="ml-auto hidden text-xs text-muted-foreground sm:inline"># título · **negrito** · - lista · - [ ] tarefa</span>
+          <span className="ml-auto hidden text-xs text-muted-foreground sm:inline">
+            # título · **negrito** · - lista · - [ ] tarefa
+          </span>
+          {view === "escrever" && (
+            <DictateButton
+              className="ml-auto sm:ml-0"
+              onText={(t) =>
+                change({
+                  body: appendDictation(latest.current.body, t, 100000),
+                })
+              }
+            />
+          )}
         </div>
         {view === "escrever" ? (
           <Textarea
@@ -205,8 +328,17 @@ export function NoteEditor({ note, areas, children }: { note: Note; areas: AreaV
             className="min-h-[50vh] rounded-3xl bg-card p-4 font-mono text-sm leading-relaxed sm:p-5"
           />
         ) : (
-          <div className="min-h-[30vh] rounded-3xl bg-card p-4 ring-1 ring-rule sm:p-6" onDoubleClick={() => setView("escrever")}>
-            {draft.body.trim() ? <Markdown text={draft.body} /> : <p className="text-sm text-muted-foreground">Sem texto ainda. Toque em “Escrever”.</p>}
+          <div
+            className="min-h-[30vh] rounded-3xl bg-card p-4 ring-1 ring-rule sm:p-6"
+            onDoubleClick={() => setView("escrever")}
+          >
+            {draft.body.trim() ? (
+              <Markdown text={draft.body} />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Sem texto ainda. Toque em “Escrever”.
+              </p>
+            )}
           </div>
         )}
       </article>
@@ -214,26 +346,56 @@ export function NoteEditor({ note, areas, children }: { note: Note; areas: AreaV
       <aside className="grid grid-cols-[minmax(0,1fr)] content-start gap-5">
         <div className="grid gap-1.5">
           <Label>Área</Label>
-          <AreaSelect areas={areas} value={draft.areaId} onChange={(areaId) => change({ areaId })} />
+          <AreaSelect
+            areas={areas}
+            value={draft.areaId}
+            onChange={(areaId) => change({ areaId })}
+          />
         </div>
 
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="outline" size="sm" onClick={() => setFlag({ pinned: !flags.pinned })}>
-            {flags.pinned ? <PinOff /> : <Pin />} {flags.pinned ? "Desafixar" : "Fixar"}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setFlag({ pinned: !flags.pinned })}
+          >
+            {flags.pinned ? <PinOff /> : <Pin />}{" "}
+            {flags.pinned ? "Desafixar" : "Fixar"}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setFlag({ archived: !flags.archived })}>
-            {flags.archived ? <ArchiveRestore /> : <Archive />} {flags.archived ? "Desarquivar" : "Arquivar"}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setFlag({ archived: !flags.archived })}
+          >
+            {flags.archived ? <ArchiveRestore /> : <Archive />}{" "}
+            {flags.archived ? "Desarquivar" : "Arquivar"}
           </Button>
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => convert("tarefa")}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => convert("tarefa")}
+          >
             <ListTodo /> Virar tarefa
           </Button>
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => convert("projeto")}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => convert("projeto")}
+          >
             <FolderPlus /> Virar projeto
           </Button>
           <Button variant="outline" size="sm" onClick={exportMd}>
             <Download /> Exportar .md
           </Button>
-          <Button variant="ghost" size="sm" className="text-framboesa" disabled={busy} onClick={() => setConfirmDelete(true)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-framboesa"
+            disabled={busy}
+            onClick={() => setConfirmDelete(true)}
+          >
             <Trash2 /> Excluir
           </Button>
         </div>
@@ -245,7 +407,10 @@ export function NoteEditor({ note, areas, children }: { note: Note; areas: AreaV
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>Excluir “{draft.title || "nota"}”?</DialogTitle>
-            <DialogDescription>A nota e as ligações dela somem. Se quiser só tirar da frente, use Arquivar.</DialogDescription>
+            <DialogDescription>
+              A nota e as ligações dela somem. Se quiser só tirar da frente, use
+              Arquivar.
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setConfirmDelete(false)}>

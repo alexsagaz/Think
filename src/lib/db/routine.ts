@@ -71,7 +71,7 @@ export async function loadRecurring(db: SupabaseClient): Promise<RecurringActivi
   const { data, error } = await db
     .from("recurring_activities")
     .select(
-      "id, title, theme, kind, weekdays, times_per_week, target_interval_days, duration_min, energy_level, notes, active, area_id",
+      "id, title, theme, kind, weekdays, times_per_week, target_interval_days, duration_min, energy_level, notes, active, area_id, preferred_time",
     )
     .order("created_at");
   if (error) throw toDbError("Carregar recorrências", error);

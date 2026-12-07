@@ -12,6 +12,7 @@ import {
   saveCapacitySettings,
   saveHabit,
   saveRecurring,
+  setHouseTime,
   setRecurringActive,
   setDayCapacity,
   setHabitActive,
@@ -129,13 +130,17 @@ export async function saveCapacitySettingsAction(input: { leveMin: number; norma
   }, "capacidade");
 }
 
-export async function saveHabitAction(input: { id?: string; title: string; targetPerWeek: number; areaId: string | null }): Promise<ActionResult> {
+/** "HH:MM" opcional (decisão 78). */
+const optionalTime = hhmm.nullable();
+
+export async function saveHabitAction(input: { id?: string; title: string; targetPerWeek: number; areaId: string | null; preferredTime: string | null }): Promise<ActionResult> {
   const parsed = z
     .object({
       id: z.uuid().optional(),
       title: z.string().trim().min(1, "Dê um nome ao hábito.").max(80, "Use até 80 caracteres."),
       targetPerWeek: z.number().int().min(1, "Meta de 1 a 7 vezes.").max(7, "Meta de 1 a 7 vezes."),
       areaId: z.uuid().nullable(),
+      preferredTime: optionalTime,
     })
     .safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
@@ -163,7 +168,15 @@ export async function deleteHabitAction(input: { id: string }): Promise<ActionRe
   }, "habito-excluir");
 }
 
-export async function saveRecurringAction(input: { id?: string; title: string; weekdays: number[]; durationMin: number; areaId: string | null }): Promise<ActionResult> {
+export async function saveRecurringAction(input: {
+  id?: string;
+  title: string;
+  weekdays: number[];
+  durationMin: number;
+  areaId: string | null;
+  kind: "casa" | "cuidado";
+  preferredTime: string | null;
+}): Promise<ActionResult> {
   const parsed = z
     .object({
       id: z.uuid().optional(),
@@ -171,14 +184,27 @@ export async function saveRecurringAction(input: { id?: string; title: string; w
       weekdays: z.array(z.number().int().min(1).max(7)).max(7),
       durationMin: z.number().int().min(1, "Duração de 1 a 600 min.").max(600, "Duração de 1 a 600 min."),
       areaId: z.uuid().nullable(),
+      kind: z.enum(["casa", "cuidado"]),
+      preferredTime: optionalTime,
     })
     .safeParse(input);
   if (!parsed.success) return invalid(parsed.error);
   const weekdays = [...new Set(parsed.data.weekdays)].sort();
   return runAction(async ({ db }) => {
     await saveRecurring(db, { ...parsed.data, weekdays });
-    return { ok: true, message: parsed.data.id ? "Tarefa de casa salva." : "Tarefa de casa criada." };
+    const nome = parsed.data.kind === "cuidado" ? "Cuidado" : "Tarefa de casa";
+    return { ok: true, message: parsed.data.id ? `${nome} salvo.` : `${nome} criado.` };
   }, "casa-salvar");
+}
+
+/** Horário só de hoje para um item de casa ou cuidado (`null` volta ao padrão). */
+export async function setHouseTimeAction(input: { activityId: string; dueDate: string; time: string | null }): Promise<ActionResult> {
+  const parsed = z.object({ activityId: z.uuid(), dueDate: isoDate, time: optionalTime }).safeParse(input);
+  if (!parsed.success) return invalid(parsed.error);
+  return runAction(async ({ db }) => {
+    await setHouseTime(db, parsed.data);
+    return { ok: true };
+  }, "casa-horario");
 }
 
 export async function setRecurringActiveAction(input: { id: string; active: boolean }): Promise<ActionResult> {

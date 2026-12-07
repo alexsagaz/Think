@@ -85,8 +85,8 @@ export default async function RotinasPage() {
 
       <section aria-labelledby="casa-cfg" className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <div>
-          <h2 id="casa-cfg" className="text-xl">Casa e plantas</h2>
-          <p className="text-sm text-muted-foreground">Cada tarefa aparece no Hoje nos dias marcados. Atrasou? Aparece uma vez só, sem acumular.</p>
+          <h2 id="casa-cfg" className="text-xl">Casa e cuidados</h2>
+          <p className="text-sm text-muted-foreground">Cada item aparece no Hoje nos dias marcados, no horário de costume se tiver um. Atrasou? Aparece uma vez só, sem acumular.</p>
         </div>
         <HouseManager activities={recurring} areas={areas} defaultAreaId={casaAreaId(routine.areas ?? [])} />
       </section>

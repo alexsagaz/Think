@@ -34,7 +34,7 @@ describe("nowState", () => {
 });
 
 describe("habitWeek", () => {
-  const habit: Habit = { id: "h", title: "Academia", targetPerWeek: 3, areaId: null, active: true, position: 1 };
+  const habit: Habit = { id: "h", title: "Academia", targetPerWeek: 3, areaId: null, active: true, position: 1, preferredTime: null };
   const week = weekDates("2026-12-09"); // segunda 07/12 a domingo 13/12
   it("conta feitos, o que falta e se ainda dá folga", () => {
     const w = habitWeek(habit, new Set(["2026-12-07"]), week, "2026-12-09");
@@ -69,6 +69,7 @@ describe("houseDueToday", () => {
     notes: null,
     active: true,
     areaId: null,
+    preferredTime: null,
     ...extra,
   });
   const occ = (activityId: string, originalDate: string, status: Occurrence["status"], plannedDate = originalDate): Occurrence => ({
@@ -77,6 +78,7 @@ describe("houseDueToday", () => {
     originalDate,
     plannedDate,
     status,
+    plannedTime: null,
   });
   // 09/12/2026 é quarta-feira (3).
   const today = "2026-12-09";
@@ -110,5 +112,40 @@ describe("houseDueToday", () => {
   it("ocorrência pendente antiga continua aparecendo", () => {
     const list = houseDueToday([act("banheiro", [3])], [occ("banheiro", today, "pendente")], today);
     expect(list[0]?.status).toBe("pendente");
+  });
+});
+
+describe("houseDueToday — horários e cuidados (decisão 78)", () => {
+  const base: RecurringActivity = {
+    id: "a",
+    title: "Lavar louça",
+    theme: "casa",
+    kind: "remanejavel_semana",
+    weekdays: [1, 2, 3, 4, 5, 6, 7],
+    timesPerWeek: null,
+    targetIntervalDays: null,
+    durationMin: 15,
+    energyLevel: null,
+    notes: null,
+    active: true,
+    areaId: null,
+    preferredTime: null,
+  };
+  const today = "2026-12-07";
+
+  it("cuidado é o tema pessoal; o horário do dia vale mais que o padrão", () => {
+    const banho = { ...base, id: "banho", title: "Tomar banho", theme: "pessoal" as const, preferredTime: "19:00" };
+    const louca = { ...base, id: "louca", preferredTime: "13:00" };
+    const occ: Occurrence = { id: "o", activityId: "louca", originalDate: today, plannedDate: today, status: "pendente", plannedTime: "16:30" };
+    const list = houseDueToday([banho, louca], [occ], today);
+    expect(list.map((h) => [h.activityId, h.kind, h.time, h.timeIsToday])).toEqual([
+      ["louca", "casa", "16:30", true],
+      ["banho", "cuidado", "19:00", false],
+    ]);
+  });
+
+  it("sem horário fica depois dos com horário", () => {
+    const list = houseDueToday([{ ...base, id: "x", title: "A" }, { ...base, id: "y", title: "B", preferredTime: "22:00" }], [], today);
+    expect(list.map((h) => h.activityId)).toEqual(["y", "x"]);
   });
 });

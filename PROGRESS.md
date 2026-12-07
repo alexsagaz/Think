@@ -155,6 +155,12 @@
 - **2.2 Planejar a semana** ✅: resumo da semana anterior, foco da semana e os 7 dias com nível de capacidade, carga, âncoras e tempo de casa; tarefas por dia e a fila sem dia. Substitui o ritual de 4 passos (decisão 72). O Comprometimento passou a ler o plano do dia e os hábitos novos.
 - **Testes:** tsc ok, 107 unitários, 42 de banco e build ok. Prévia local com dados de exemplo, sem transbordar em 320, 390 e 1280 px.
 - **Bloco livre no Foco** ✅ (04/12, decisão 77): várias tarefas num bloco só, cronômetro que conta para cima, marcar cada tarefa, aviso do próximo compromisso e "Voltei". O tempo vai para as tarefas, mas não conta como foco.
+- **1a Horários, cuidados e voz** ✅ (07/12, decisão 78):
+  - **Cuidados** (banho, dentes, skincare) ficam ao lado da Casa, em Rotinas, e o cartão do Hoje virou "Casa e cuidados". Dentes e banho já passaram para Cuidados;
+  - **horário**: padrão opcional em casa, cuidados e hábitos. No Hoje, tocar no relógio troca o horário só daquele dia. O que tem horário entra na Linha do dia e no "Depois" da Visão geral;
+  - **ditado por voz** (microfone do navegador, sem IA) na captura, na nova nota e no editor de nota;
+  - testes: tsc ok, 136 unitários, 51 de banco e build ok.
+- **Fila nova (decisão 78):** 1a horários, cuidados e voz → 1b humor, cores e mover para projeto → 2 agenda → 4 roteiro → 3 roda da vida → 5 IA.
 - A fila combinada na decisão 72 terminou. Próximo passo: a usuária usar e dizer o que falta. Depois, a Fase 3 (segundo cérebro).
 
 **Pendências reais**

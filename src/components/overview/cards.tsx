@@ -218,7 +218,14 @@ export function MiniCalendar({ weeks, month, today, marked, hrefFor }: { weeks: 
   );
 }
 
-const LINE_COLOR: Record<DayLineItem["kind"], string> = { trabalho: "bg-oliva", compromisso: "bg-laranja", tarefa: "bg-chiclete" };
+const LINE_COLOR: Record<DayLineItem["kind"], string> = {
+  trabalho: "bg-oliva",
+  compromisso: "bg-laranja",
+  tarefa: "bg-chiclete",
+  casa: "bg-amarelo",
+  cuidado: "bg-broto",
+  habito: "bg-algodao ring-1 ring-oliva/40",
+};
 
 export function DayLineCard({ items, plannedMin, capacityMin, levelLabel }: { items: DayLineItem[]; plannedMin: number; capacityMin: number; levelLabel: string }) {
   const pct = capacityMin ? Math.min(100, Math.round((plannedMin / capacityMin) * 100)) : plannedMin ? 100 : 0;
@@ -244,7 +251,7 @@ export function DayLineCard({ items, plannedMin, capacityMin, levelLabel }: { it
               <time className="w-11 shrink-0 text-xs font-semibold tabular-nums">{i.start !== null ? formatHHMM(i.start) : "—"}</time>
               <span className={cn("h-6 w-1.5 shrink-0 rounded-full", LINE_COLOR[i.kind])} aria-hidden />
               <span className={cn("min-w-0 flex-1 truncate", i.done && "line-through")}>{i.title}</span>
-              {i.end !== null && i.kind !== "tarefa" && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">até {formatHHMM(i.end)}</span>}
+              {i.end !== null && (i.kind === "trabalho" || i.kind === "compromisso") && <span className="shrink-0 text-xs text-muted-foreground tabular-nums">até {formatHHMM(i.end)}</span>}
             </li>
           ))}
         </ol>

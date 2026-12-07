@@ -1,7 +1,7 @@
 /** Rotina por capacidade (decisão 70): capacidade, plano do dia, hábitos, casa e compromissos. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { CAPACITY_LEVELS, DEFAULT_CAPACITY, type CapacityLevel, type CapacitySettings, type Habit } from "@/lib/scheduler/flex";
+import { CAPACITY_LEVELS, DEFAULT_CAPACITY, type CapacityLevel, type CapacitySettings, type Habit, type HouseKind } from "@/lib/scheduler/flex";
 import { localPartsOf, zonedInstant } from "@/lib/scheduler/time";
 import type { Task } from "@/lib/scheduler/types";
 import { DbError, toDbError } from "./errors";
@@ -119,17 +119,38 @@ export async function createPlannedTask(
 // ---------- Hábitos ----------
 
 const habitRowSchema = z
-  .object({ id: z.uuid(), title: z.string(), target_per_week: z.number().int(), area_id: z.uuid().nullable(), active: z.boolean(), position: z.number().int() })
-  .transform((r): Habit => ({ id: r.id, title: r.title, targetPerWeek: r.target_per_week, areaId: r.area_id, active: r.active, position: r.position }));
+  .object({
+    id: z.uuid(),
+    title: z.string(),
+    target_per_week: z.number().int(),
+    area_id: z.uuid().nullable(),
+    active: z.boolean(),
+    position: z.number().int(),
+    preferred_time: z.string().nullable().optional(),
+  })
+  .transform(
+    (r): Habit => ({
+      id: r.id,
+      title: r.title,
+      targetPerWeek: r.target_per_week,
+      areaId: r.area_id,
+      active: r.active,
+      position: r.position,
+      preferredTime: r.preferred_time ? r.preferred_time.slice(0, 5) : null,
+    }),
+  );
 
 export async function listHabits(db: SupabaseClient): Promise<Habit[]> {
-  const { data, error } = await db.from("habits").select("id, title, target_per_week, area_id, active, position").order("position").order("created_at");
+  const { data, error } = await db.from("habits").select("id, title, target_per_week, area_id, active, position, preferred_time").order("position").order("created_at");
   if (error) throw toDbError("Carregar hábitos", error);
   return parseList(habitRowSchema, data, "Carregar hábitos");
 }
 
-export async function saveHabit(db: SupabaseClient, h: { id?: string; title: string; targetPerWeek: number; areaId: string | null }): Promise<void> {
-  const row = { title: h.title, target_per_week: h.targetPerWeek, area_id: h.areaId };
+export async function saveHabit(
+  db: SupabaseClient,
+  h: { id?: string; title: string; targetPerWeek: number; areaId: string | null; preferredTime: string | null },
+): Promise<void> {
+  const row = { title: h.title, target_per_week: h.targetPerWeek, area_id: h.areaId, preferred_time: h.preferredTime };
   const { error } = h.id ? await db.from("habits").update(row).eq("id", h.id) : await db.from("habits").insert({ ...row, position: 99 });
   if (error) throw toDbError("Salvar hábito", error);
 }
@@ -182,6 +203,25 @@ export async function markHouse(
     { onConflict: "activity_id,original_date" },
   );
   if (error) throw toDbError("Marcar tarefa de casa", error);
+}
+
+/**
+ * Horário só deste dia para uma tarefa de casa ou cuidado (decisão 78).
+ * Atualiza a ocorrência sem mexer na situação dela; se ainda não existe, cria pendente.
+ */
+export async function setHouseTime(db: SupabaseClient, p: { activityId: string; dueDate: string; time: string | null }): Promise<void> {
+  const { data, error } = await db
+    .from("recurring_occurrences")
+    .update({ planned_time: p.time })
+    .eq("activity_id", p.activityId)
+    .eq("original_date", p.dueDate)
+    .select("id");
+  if (error) throw toDbError("Definir horário", error);
+  if (data?.length || p.time === null) return;
+  const ins = await db
+    .from("recurring_occurrences")
+    .insert({ activity_id: p.activityId, original_date: p.dueDate, planned_date: p.dueDate, status: "pendente", planned_time: p.time });
+  if (ins.error) throw toDbError("Definir horário", ins.error);
 }
 
 // ---------- Compromissos ----------
@@ -243,9 +283,17 @@ export async function deleteAppointment(db: SupabaseClient, id: string): Promise
 
 export async function saveRecurring(
   db: SupabaseClient,
-  r: { id?: string; title: string; weekdays: number[]; durationMin: number; areaId: string | null },
+  r: { id?: string; title: string; weekdays: number[]; durationMin: number; areaId: string | null; kind: HouseKind; preferredTime: string | null },
 ): Promise<void> {
-  const row = { title: r.title, weekdays: r.weekdays, duration_min: r.durationMin, area_id: r.areaId, times_per_week: r.weekdays.length || null };
+  const row = {
+    title: r.title,
+    weekdays: r.weekdays,
+    duration_min: r.durationMin,
+    area_id: r.areaId,
+    times_per_week: r.weekdays.length || null,
+    theme: r.kind === "cuidado" ? "pessoal" : "casa",
+    preferred_time: r.preferredTime,
+  };
   const { error } = r.id
     ? await db.from("recurring_activities").update(row).eq("id", r.id)
     : await db.from("recurring_activities").insert({ ...row, kind: "remanejavel_semana" });

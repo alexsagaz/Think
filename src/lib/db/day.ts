@@ -64,7 +64,7 @@ export async function loadPendingPast(db: SupabaseClient, today: string, from: s
 export async function loadOccurrences(db: SupabaseClient, from: string, to: string): Promise<Occurrence[]> {
   const { data, error } = await db
     .from("recurring_occurrences")
-    .select("id, activity_id, original_date, planned_date, status")
+    .select("id, activity_id, original_date, planned_date, status, planned_time")
     .gte("planned_date", from)
     .lte("planned_date", to)
     .order("planned_date");
