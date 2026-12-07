@@ -29,7 +29,7 @@ export async function getTask(db: SupabaseClient, id: string): Promise<Task | nu
 }
 
 export async function listProjects(db: SupabaseClient): Promise<Project[]> {
-  const { data, error } = await db.from("projects").select("id, name, archived, status, goal, notes, area_id").order("name");
+  const { data, error } = await db.from("projects").select("id, name, archived, status, goal, notes, area_id, color").order("name");
   if (error) throw toDbError("Carregar projetos", error);
   return parse(projectRowSchema, data, "Carregar projetos");
 }
@@ -83,6 +83,13 @@ export async function setTaskStatus(db: SupabaseClient, id: string, status: "con
     .select("id");
   if (error) throw toDbError("Atualizar tarefa", error);
   if (!data?.length) throw new DbError("Atualizar tarefa: tarefa não encontrada.");
+}
+
+/** Coloca a tarefa num projeto ou tira dele (decisão 79). */
+export async function setTaskProject(db: SupabaseClient, id: string, projectId: string | null) {
+  const { data, error } = await db.from("tasks").update({ project_id: projectId }).eq("id", id).select("id");
+  if (error) throw toDbError("Mover tarefa", error);
+  if (!data?.length) throw new DbError("Mover tarefa: tarefa não encontrada.");
 }
 
 export async function deleteTask(db: SupabaseClient, id: string) {

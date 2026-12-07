@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Heart } from "lucide-react";
 import { startTransition, useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -86,9 +87,14 @@ export function MoodCard({ week, today }: { week: MoodDayView[]; today: string }
 
   return (
     <section aria-labelledby="humor" className="grid grid-cols-[minmax(0,1fr)] content-start gap-3 rounded-3xl bg-card p-4 ring-1 ring-rule sm:p-5">
-      <h2 id="humor" className="flex items-center gap-2 text-xl">
-        <Heart className="size-5" aria-hidden /> Como está o dia?
-      </h2>
+      <div className="flex items-center gap-2">
+        <h2 id="humor" className="flex items-center gap-2 text-xl">
+          <Heart className="size-5" aria-hidden /> Como está o dia?
+        </h2>
+        <Link href="/humor" className="ml-auto text-sm underline decoration-framboesa underline-offset-2">
+          histórico
+        </Link>
+      </div>
       <div className="grid grid-cols-5 gap-1" role="radiogroup" aria-label="Humor de hoje">
         {MOOD_LEVELS.map((m) => (
           <button

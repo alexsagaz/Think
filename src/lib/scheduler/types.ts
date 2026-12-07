@@ -28,9 +28,11 @@ export const THEMES = [
 export type Theme = (typeof THEMES)[number];
 
 /** Energia: 1 = muito baixa … 5 = muito alta. */
-/** Cores disponíveis para as áreas (paleta terrosa do caderno). */
-export const AREA_COLORS = ["terracota", "salvia", "ocre", "ameixa", "ardosia", "petroleo", "rosa", "areia", "musgo"] as const;
-export type AreaColor = (typeof AREA_COLORS)[number];
+/**
+ * Cor de área ou projeto (decisão 79): nome da paleta (`src/lib/colors.ts`)
+ * ou personalizada no formato #rrggbb. Validada por `isValidColor`.
+ */
+export type AreaColor = string;
 
 /** Área da vida (etiqueta editável): Casa, Estudos, You Bloom… */
 export interface Area {

@@ -1,21 +1,6 @@
 "use client";
 
-import {
-  CalendarDays,
-  FolderKanban,
-  Inbox,
-  LayoutDashboard,
-  LayoutList,
-  ListChecks,
-  LogOut,
-  Map as MapIcon,
-  Menu,
-  NotebookPen,
-  Plus,
-  Sun,
-  Timer,
-  type LucideIcon,
-} from "lucide-react";
+import { CalendarDays, FolderKanban, Heart, Inbox, LayoutDashboard, LayoutList, ListChecks, LogOut, type LucideIcon, Map as MapIcon, Menu, NotebookPen, Plus, Sun, Timer } from "lucide-react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -79,6 +64,10 @@ const GROUPS: NavGroup[] = [
   {
     title: "Segundo cérebro",
     links: [{ href: "/notas", label: "Notas", icon: NotebookPen, dot: "bg-broto", match: (p) => starts(p, "/notas") }],
+  },
+  {
+    title: "Vida",
+    links: [{ href: "/humor", label: "Humor", icon: Heart, dot: "bg-algodao", match: (p) => starts(p, "/humor") }],
   },
 ];
 

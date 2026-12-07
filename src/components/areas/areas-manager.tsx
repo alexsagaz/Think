@@ -4,30 +4,12 @@ import { Plus } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { createAreaAction, updateAreaAction } from "@/app/(app)/capture-actions";
-import { AREA_CLASSES, AREA_COLOR_LABEL } from "@/components/calendar/block-style";
+import { ColorDot, ColorPicker } from "./color-picker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AREA_COLORS, type Area, type AreaColor } from "@/lib/scheduler/types";
+import type { Area, AreaColor } from "@/lib/scheduler/types";
 import { cn } from "@/lib/utils";
-
-function ColorSelect({ value, onChange }: { value: AreaColor; onChange: (c: AreaColor) => void }) {
-  return (
-    <Select value={value} onValueChange={(v) => onChange(v as AreaColor)}>
-      <SelectTrigger size="sm" className="w-32" aria-label="Cor">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {AREA_COLORS.map((c) => (
-          <SelectItem key={c} value={c}>
-            <span className={cn("inline-block size-2.5 rounded-full", AREA_CLASSES[c].dot)} /> {AREA_COLOR_LABEL[c]}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
 
 function AreaRow({ area }: { area: Area }) {
   const [form, setForm] = useState({ name: area.name, color: area.color, icon: area.icon ?? "", archived: area.archived, hiddenInStats: area.hiddenInStats });
@@ -42,10 +24,10 @@ function AreaRow({ area }: { area: Area }) {
     });
   return (
     <li className={cn("flex flex-wrap items-center gap-2 py-2 text-sm rule-dotted last:border-b-0", form.archived && "opacity-55")}>
-      <span className={cn("size-2.5 shrink-0 rounded-full", AREA_CLASSES[form.color].dot)} aria-hidden />
+      <ColorDot color={form.color} />
       <Input className="h-8 w-14 px-2 text-center" maxLength={8} value={form.icon} onChange={(e) => setForm({ ...form, icon: e.target.value })} placeholder="ícone" aria-label="Ícone (opcional)" />
       <Input className="h-8 min-w-36 flex-1" maxLength={60} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} aria-label="Nome da área" />
-      <ColorSelect value={form.color} onChange={(c) => setForm({ ...form, color: c })} />
+      <ColorPicker value={form.color} onChange={(c) => c && setForm({ ...form, color: c })} />
       <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Checkbox checked={form.hiddenInStats} onCheckedChange={(c) => setForm({ ...form, hiddenInStats: c === true })} />
         fora dos indicadores
@@ -88,7 +70,7 @@ export function AreasManager({ areas }: { areas: Area[] }) {
         }}
       >
         <Input className="h-8 min-w-40 flex-1" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} placeholder="Nova área (ex.: Finanças)" aria-label="Nova área" />
-        <ColorSelect value={color} onChange={setColor} />
+        <ColorPicker value={color} onChange={(c) => c && setColor(c)} />
         <Button type="submit" size="sm" variant="outline" disabled={pending || !name.trim()}>
           <Plus /> Criar área
         </Button>

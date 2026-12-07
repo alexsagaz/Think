@@ -160,7 +160,12 @@
   - **horário**: padrão opcional em casa, cuidados e hábitos. No Hoje, tocar no relógio troca o horário só daquele dia. O que tem horário entra na Linha do dia e no "Depois" da Visão geral;
   - **ditado por voz** (microfone do navegador, sem IA) na captura, na nova nota e no editor de nota;
   - testes: tsc ok, 136 unitários, 51 de banco e build ok.
-- **Fila nova (decisão 78):** 1a horários, cuidados e voz → 1b humor, cores e mover para projeto → 2 agenda → 4 roteiro → 3 roda da vida → 5 IA.
+- **1b Humor, cores e mover para projeto** ✅ (07/12, decisão 79):
+  - **histórico de humor** em `/humor` (menu Vida): mês em carinhas, tocar num dia para marcar, trocar, apagar ou escrever nota; contagem do mês e notas;
+  - **cores**: 19 cores prontas e "Escolher outra cor" (qualquer cor) para áreas; projetos podem ter cor própria ou usar a da área;
+  - **mover para projeto**: botão de pasta na tarefa, com "Sem projeto";
+  - testes: tsc ok, 138 unitários, 52 de banco e build ok. Migration de cores aplicada em produção.
+- **Fila nova (decisão 78):** 1a horários, cuidados e voz → 1b humor, cores e mover para projeto → 2 agenda → 3 roda da vida → 5 IA. O 4 (roteiro) saiu (decisão 79).
 - A fila combinada na decisão 72 terminou. Próximo passo: a usuária usar e dizer o que falta. Depois, a Fase 3 (segundo cérebro).
 
 **Pendências reais**

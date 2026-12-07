@@ -2,6 +2,7 @@
 
 import { Plus } from "lucide-react";
 import Link from "next/link";
+import { colorHex } from "@/lib/colors";
 import { useState } from "react";
 import { AreaTag } from "@/components/areas/area-ui";
 import type { AreaView } from "@/components/calendar/types";
@@ -14,6 +15,8 @@ export interface ProjectCard {
   status: "ideia" | "ativo" | "pausado" | "concluido";
   goal: string | null;
   area: AreaView | null;
+  /** Cor do projeto ou, sem ela, a da área (decisão 79). */
+  color: string | null;
   total: number;
   done: number;
 }
@@ -41,7 +44,11 @@ export function ProjectList({ projects, areas }: { projects: ProjectCard[]; area
                 const pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
                 return (
                   <li key={p.id}>
-                    <Link href={`/projetos/${p.id}`} className="block rounded-lg border bg-card p-3 transition-colors hover:bg-secondary/50">
+                    <Link
+                      href={`/projetos/${p.id}`}
+                      className="block rounded-lg border border-l-4 bg-card p-3 transition-colors hover:bg-secondary/50"
+                      style={p.color ? { borderLeftColor: colorHex(p.color) } : undefined}
+                    >
                       <span className="block truncate font-serif text-lg">{p.name}</span>
                       {p.goal && <span className="block truncate text-sm text-muted-foreground">{p.goal}</span>}
                       <span className="mt-2 flex items-center gap-3">

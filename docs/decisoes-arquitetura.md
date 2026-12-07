@@ -279,6 +279,14 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
     - **roda da vida** (Pacote 3) usa as áreas que ela de fato usa: criatividade, casa e cuidado, relacionamentos, trabalho, saúde, finanças e estudos;
     - **IA**: ver a resposta sobre "IA pessoal" no PROGRESS. A decisão fica para o Pacote 5.
 
+79. **Ajustes de 07/12 (respostas da usuária):**
+    - o **Pacote 4 (Roteiro) saiu da fila**: ela considerou dispensável. O bloco livre (decisão 77) já cobre a saída com várias tarefas;
+    - **IA (Pacote 5)**: ela aceita usar o Gemini ou um modelo no computador. Um modelo que não roda no celular não serve. A assinatura Gemini Pro é do app do Gemini; a API é cobrada à parte (tem cota grátis no AI Studio). Isso precisa ser conferido nos termos atuais quando chegarmos lá;
+    - **1b** segue como planejado:
+      - histórico de humor em `/humor`: mês em rostinhos e notas por dia;
+      - cores: paleta maior, cor personalizada (`#rrggbb`) nas áreas e cor também nos projetos (opcional; sem cor, o projeto usa a da área);
+      - atalho "Mover para projeto" na lista de tarefas.
+
 ## Lacunas abertas
 
 - ~~Tarefas domésticas sem bloco de tema `casa`~~: resolvido na decisão 36.

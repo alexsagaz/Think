@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AREA_CLASSES } from "@/components/calendar/block-style";
+import { ColorDot } from "@/components/areas/color-picker";
 import { Button } from "@/components/ui/button";
 import { getAppContext } from "@/lib/app-context";
 import { loadOccurrences } from "@/lib/db/day";
@@ -107,7 +107,7 @@ export default async function ComprometimentoPage({ searchParams }: { searchPara
           <ul className="divide-y rounded-lg border bg-card text-sm">
             {byTheme.map((r) => (
               <li key={r.area.id} className="flex items-center gap-3 px-3 py-1.5">
-                <span className={cn("size-2.5 rounded-full", AREA_CLASSES[r.area.color].dot)} aria-hidden />
+                <ColorDot color={r.area.color} />
                 <span className="flex-1">{r.area.name}</span>
                 <span className="tabular-nums text-muted-foreground">
                   {r.feito} feito{r.feito === 1 ? "" : "s"}

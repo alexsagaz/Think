@@ -19,7 +19,7 @@ import {
   updateProject,
 } from "@/lib/db/capture";
 import { PROJECT_STATUSES } from "@/lib/db/schemas";
-import { AREA_COLORS } from "@/lib/scheduler/types";
+import { isValidColor } from "@/lib/colors";
 import type { ActionResult } from "./action-types";
 
 const text = (max: number) => z.string().trim().min(1, "Escreva algo.").max(max);
@@ -107,9 +107,18 @@ export async function updateProjectAction(input: {
   goal?: string | null;
   notes?: string | null;
   status: string;
+  color?: string | null;
 }): Promise<ActionResult> {
   const p = z
-    .object({ id: z.uuid(), name: text(80), areaId: z.uuid().nullable(), goal: optText(500), notes: optText(4000), status: z.enum(PROJECT_STATUSES) })
+    .object({
+      id: z.uuid(),
+      name: text(80),
+      areaId: z.uuid().nullable(),
+      goal: optText(500),
+      notes: optText(4000),
+      status: z.enum(PROJECT_STATUSES),
+      color: z.string().refine(isValidColor, "Cor inválida.").nullable().optional(),
+    })
     .safeParse(input);
   if (!p.success) return { ok: false, error: first(p.error) };
   return runAction(async ({ db }) => {
@@ -172,7 +181,7 @@ export async function deleteReminderAction(input: { id: string }): Promise<Actio
 
 const areaInput = z.object({
   name: text(60),
-  color: z.enum(AREA_COLORS),
+  color: z.string().refine(isValidColor, "Cor inválida."),
   icon: optText(8),
 });
 

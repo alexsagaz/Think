@@ -136,12 +136,20 @@ export async function createProject(db: SupabaseClient, p: { name: string; areaI
 export async function updateProject(
   db: SupabaseClient,
   id: string,
-  p: { name: string; areaId: string | null; goal: string | null; notes: string | null; status: ProjectStatus },
+  p: { name: string; areaId: string | null; goal: string | null; notes: string | null; status: ProjectStatus; color?: string | null },
 ): Promise<void> {
   if (!PROJECT_STATUSES.includes(p.status)) throw new DbError("Status inválido.");
   const { error } = await db
     .from("projects")
-    .update({ name: p.name, area_id: p.areaId, goal: p.goal, notes: p.notes, status: p.status, archived: p.status === "concluido" })
+    .update({
+      name: p.name,
+      area_id: p.areaId,
+      goal: p.goal,
+      notes: p.notes,
+      status: p.status,
+      archived: p.status === "concluido",
+      ...(p.color !== undefined ? { color: p.color } : {}),
+    })
     .eq("id", id);
   if (error) throw toDbError("Salvar projeto", error);
 }

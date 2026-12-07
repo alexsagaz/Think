@@ -1083,3 +1083,20 @@ describe("Entrega 1a — horários e cuidados (decisão 78)", () => {
     });
   });
 });
+
+describe("Entrega 1b — cores (decisão 79)", () => {
+  it("áreas e projetos aceitam paleta nova e #rrggbb; recusam o resto", async () => {
+    await asUser(USER_A, async (c) => {
+      await c.query("insert into public.areas (name, color) values ('Finanças', 'lavanda'), ('Criatividade', '#A1B2C3')");
+      await c.query("savepoint s");
+      await expectSqlError("23514", () => c.query("insert into public.areas (name, color) values ('X', 'roxo')"));
+      await c.query("rollback to savepoint s");
+      await expectSqlError("23514", () => c.query("insert into public.areas (name, color) values ('Y', '#abc')"));
+      await c.query("rollback to savepoint s");
+      const p = (await c.query("insert into public.projects (name) values ('Projeto com cor') returning id, color")).rows[0] as { id: string; color: string | null };
+      expect(p.color).toBeNull();
+      await c.query("update public.projects set color = 'menta' where id = $1", [p.id]);
+      await expectSqlError("23514", () => c.query("update public.projects set color = 'qualquer' where id = $1", [p.id]));
+    });
+  });
+});

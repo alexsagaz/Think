@@ -3,9 +3,9 @@
  * volta do Supabase) e das entradas das Server Actions.
  */
 import { z } from "zod";
+import { isValidColor } from "@/lib/colors";
 import { endsAfterStart, isValidHHMM, parseHHMM } from "@/lib/scheduler/time";
 import {
-  AREA_COLORS,
   BLOCK_KINDS,
   ENERGY_LEVELS,
   ITEM_SOURCES,
@@ -210,14 +210,25 @@ export const projectRowSchema = z
     goal: z.string().nullable(),
     notes: z.string().nullable(),
     area_id: z.uuid().nullable(),
+    color: z.string().nullable().optional(),
   })
-  .transform((r) => ({ id: r.id, name: r.name, archived: r.archived, status: r.status, goal: r.goal, notes: r.notes, areaId: r.area_id }));
+  .transform((r) => ({
+    id: r.id,
+    name: r.name,
+    archived: r.archived,
+    status: r.status,
+    goal: r.goal,
+    notes: r.notes,
+    areaId: r.area_id,
+    /** Cor própria (decisão 79); sem cor, usa a da área. */
+    color: r.color && isValidColor(r.color) ? r.color : null,
+  }));
 
 export const areaRowSchema = z
   .object({
     id: z.uuid(),
     name: z.string(),
-    color: z.enum(AREA_COLORS),
+    color: z.string().refine(isValidColor),
     icon: z.string().nullable(),
     position: z.number().int(),
     archived: z.boolean(),

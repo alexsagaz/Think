@@ -45,7 +45,7 @@ import { BlockDayDialog } from "@/components/day/block-day-dialog";
 import { OutcomeControl } from "@/components/day/outcome-control";
 import type { BlockPlanView, ItemView } from "@/components/day/types";
 import { BlockDialog } from "./block-dialog";
-import { blockClasses, KIND_ICON } from "./block-style";
+import { blockClasses, blockStyle, KIND_ICON } from "./block-style";
 import { ConflictList } from "./conflict-list";
 import type { AreaView, BlockView, DayColumnView, NewBlockDraft, ProfileView } from "./types";
 
@@ -467,6 +467,7 @@ function DraggableBlock({ plan, id, block, weekday, top, height, leftPct, widthP
         "cursor-grab active:cursor-grabbing",
       )}
       style={{
+        ...blockStyle(block.kind, block.area?.color ?? null),
         top,
         height,
         left: `calc(${leftPct}% + 2px)`,

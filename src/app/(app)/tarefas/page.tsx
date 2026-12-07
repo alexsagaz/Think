@@ -61,7 +61,17 @@ export default async function TarefasPage({ searchParams }: { searchParams: Prom
   } else if (data.tab === "projetos") {
     const cards: ProjectCard[] = projects.map((p) => {
       const steps = data.tasks.filter((t) => t.projectId === p.id && t.status !== "cancelada");
-      return { id: p.id, name: p.name, status: p.status, goal: p.goal, area: areaViewOf(p.areaId, allAreas), total: steps.length, done: steps.filter((t) => t.status === "concluida").length };
+      const area = areaViewOf(p.areaId, allAreas);
+      return {
+        id: p.id,
+        name: p.name,
+        status: p.status,
+        goal: p.goal,
+        area,
+        color: p.color ?? area?.color ?? null,
+        total: steps.length,
+        done: steps.filter((t) => t.status === "concluida").length,
+      };
     });
     content = <ProjectList projects={cards} areas={areas} />;
   } else if (data.tab === "compras") {
