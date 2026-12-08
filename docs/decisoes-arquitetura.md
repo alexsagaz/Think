@@ -293,6 +293,19 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
     - **navegar além da semana**: setas, "Hoje" e "Ir para data" nas três visões;
     - arrastar e soltar no mês fica para depois (frágil no celular).
 
+81. **Pacote 3, Roda da vida (08/12, respostas da usuária):**
+    - **as áreas da roda são as mesmas áreas das tarefas**, para cruzar nota com tempo e tarefas. As áreas viram 8: Criatividade, Casa e cuidado, Relacionamentos, Trabalho/sustento, Finanças, Projetos, Estudos e Saúde;
+    - **subáreas**: uma área pode ter uma área-mãe (um nível só). You Bloom e Criação de conteúdo viram subáreas de Projetos. Tempo e tarefas de uma subárea somam na mãe; a roda mostra só as áreas de primeiro nível;
+    - **mescla** das áreas atuais: Artesanato/hobby e Hobby → Criatividade; Casa → Casa e cuidado; Trabalho → Trabalho/sustento; Saúde mental e Saúde física → Saúde; Relacionamentos e Estudos ficam; Finanças e Projetos são novas. A área de origem é arquivada, não apagada. A tela de Áreas ganha "Mesclar em…" para fazer isso de novo no futuro;
+    - "Fora das estatísticas" (já existia) também tira a área da roda;
+    - **escala de 1 a 10** nas duas avaliações;
+    - **Planejar** vira três abas: **Dia**, **Semana** e **Mês**:
+      - Dia: o painel do dia da agenda (decisão 80) numa página, com troca de data;
+      - Semana: ganha no topo "Como foi a semana passada" (nota de 1 a 10 por área, comentário, tempo e tarefas da área);
+      - Mês: avaliação do mês passado, foco do mês (até 3 áreas ou projetos e uma anotação) e comparação mês a mês;
+    - **tempo por área** = minutos de foco e de bloco livre (área da tarefa, ou do projeto) + casa e cuidados concluídos (duração da atividade). Também conta tarefas concluídas e hábitos marcados. Tarefa sem área aparece como "Sem área" (são as antigas, do mercado);
+    - página **Roda da vida** no menu Vida, com histórico de notas e tempo. Só mostra e registra; não diagnostica.
+
 ## Lacunas abertas
 
 - ~~Tarefas domésticas sem bloco de tema `casa`~~: resolvido na decisão 36.

@@ -234,6 +234,7 @@ export const areaRowSchema = z
     archived: z.boolean(),
     hidden_in_stats: z.boolean(),
     legacy_theme: z.string().nullable(),
+    parent_id: z.uuid().nullable().optional(),
   })
   .transform(
     (r): Area => ({
@@ -245,6 +246,7 @@ export const areaRowSchema = z
       archived: r.archived,
       hiddenInStats: r.hidden_in_stats,
       legacyTheme: r.legacy_theme,
+      parentId: r.parent_id ?? null,
     }),
   );
 export type Project = z.output<typeof projectRowSchema>;

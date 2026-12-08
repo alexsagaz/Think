@@ -55,7 +55,7 @@ async function fetchRoutine(db: SupabaseClient): Promise<Routine> {
 export async function loadAreas(db: SupabaseClient): Promise<Area[]> {
   const { data, error } = await db
     .from("areas")
-    .select("id, name, color, icon, position, archived, hidden_in_stats, legacy_theme")
+    .select("id, name, color, icon, position, archived, hidden_in_stats, legacy_theme, parent_id")
     .order("position")
     .order("name");
   if (error) throw toDbError("Carregar áreas", error);

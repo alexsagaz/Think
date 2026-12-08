@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, FolderKanban, Heart, Inbox, LayoutDashboard, LayoutList, ListChecks, LogOut, type LucideIcon, Map as MapIcon, Menu, NotebookPen, Plus, Sun, Timer } from "lucide-react";
+import { CalendarDays, CircleDot, FolderKanban, Heart, Inbox, LayoutDashboard, LayoutList, ListChecks, LogOut, type LucideIcon, Map as MapIcon, Menu, NotebookPen, Plus, Sun, Timer } from "lucide-react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -67,7 +67,10 @@ const GROUPS: NavGroup[] = [
   },
   {
     title: "Vida",
-    links: [{ href: "/humor", label: "Humor", icon: Heart, dot: "bg-algodao", match: (p) => starts(p, "/humor") }],
+    links: [
+      { href: "/humor", label: "Humor", icon: Heart, dot: "bg-algodao", match: (p) => starts(p, "/humor") },
+      { href: "/roda-da-vida", label: "Roda da vida", icon: CircleDot, dot: "bg-algodao", match: (p) => starts(p, "/roda-da-vida") },
+    ],
   },
 ];
 

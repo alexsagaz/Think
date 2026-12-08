@@ -170,7 +170,13 @@
   - **painel do dia** (toque num dia do mês ou na faixa de dias das visões Dia e Semana): ritmo, compromissos (criar e excluir), tarefas (criar, puxar da fila, concluir, tirar do dia) e lembretes;
   - setas, "Hoje" e "Ir para data" nas três visões;
   - testes: tsc ok, 147 unitários, 52 de banco e build ok. Sem migration.
-- **Fila nova (decisão 78):** 1a horários, cuidados e voz ✅ → 1b humor, cores e mover para projeto ✅ → 2 agenda ✅ → 3 roda da vida → 5 IA. O 4 (roteiro) saiu (decisão 79).
+- **3 Roda da vida** ✅ (08/12, decisão 81):
+  - **áreas mescladas** em produção: Criatividade, Casa e cuidado, Relacionamentos, Trabalho/sustento, Finanças, Projetos (com You Bloom e Criação de conteúdo como subáreas), Estudos e Saúde. Hobby e Saúde mental foram mescladas e arquivadas; nada foi apagado. A tela de Áreas ganhou área-mãe e "Mesclar em…";
+  - **Planejar** em três abas: Dia (painel do dia), Semana (com "Como foi a semana passada", nota de 1 a 10 por área) e Mês (avaliação do mês passado, foco do mês e mês a mês);
+  - **tempo por área**: foco + bloco livre + casa/cuidados concluídos, com tarefas concluídas e hábitos marcados; subárea soma na mãe;
+  - página **Roda da vida** (menu Vida): última avaliação do mês em roda, tempo dos últimos 30 dias e histórico mês a mês e semana a semana;
+  - testes: tsc ok, 156 unitários, 56 de banco e build ok. Migration aplicada em produção.
+- **Fila nova (decisão 78):** 1a horários, cuidados e voz ✅ → 1b humor, cores e mover para projeto ✅ → 2 agenda ✅ → 3 roda da vida ✅ → 5 IA. O 4 (roteiro) saiu (decisão 79).
 - A fila combinada na decisão 72 terminou. Próximo passo: a usuária usar e dizer o que falta. Depois, a Fase 3 (segundo cérebro).
 
 **Pendências reais**

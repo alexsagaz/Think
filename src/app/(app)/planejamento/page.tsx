@@ -1,6 +1,8 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ScoreBoard } from "@/components/life/score-board";
+import { PlanTabs } from "@/components/planning/plan-tabs";
 import { WeekBoard, type WeekDayView } from "@/components/planning/week-board";
 import { WeekFocus } from "@/components/planning/week-focus";
 import type { PlanTaskView } from "@/components/today/day-plan";
@@ -8,7 +10,9 @@ import { Button } from "@/components/ui/button";
 import { getAppContext } from "@/lib/app-context";
 import { areaViewOf, toAreaView } from "@/lib/calendar/views";
 import { listHabits, loadAppointments, loadCapacitySettings, loadDayCapacity, loadHabitChecks, loadPlannedTasks } from "@/lib/db/flex";
+import { loadActivity, loadScores } from "@/lib/db/life";
 import { loadWeekPlan } from "@/lib/db/planning";
+import { buildScoreSection, statsFrom } from "@/lib/life/load";
 import { loadRecurring, loadRoutine } from "@/lib/db/routine";
 import { listProjects, listTasks } from "@/lib/db/tasks";
 import { formatShortDate } from "@/lib/labels";
@@ -45,7 +49,7 @@ export default async function PlanejamentoPage({ searchParams }: { searchParams:
   const prev = weekDates(addDays(week[0]!, -7));
   const href = (semana: string) => `/planejamento?semana=${semana}`;
 
-  const [routine, appointments, settings, levels, planned, lastWeek, queue, projects, focus, activities, habits, lastChecks] = await timed("planejamento", () =>
+  const [routine, appointments, settings, levels, planned, lastWeek, queue, projects, focus, activities, habits, lastChecks, weekScores, lastActivity] = await timed("planejamento", () =>
     Promise.all([
       loadRoutine(ctx.db),
       loadAppointments(ctx.db, week[0]!, week[6]!, ctx.timezone),
@@ -59,8 +63,13 @@ export default async function PlanejamentoPage({ searchParams }: { searchParams:
       loadRecurring(ctx.db),
       listHabits(ctx.db),
       loadHabitChecks(ctx.db, prev[0]!, prev[6]!),
+      loadScores(ctx.db, "semana", addDays(prev[0]!, -7), prev[0]!),
+      loadActivity(ctx.db, prev[0]!, prev[6]!, ctx.timezone),
     ]),
   );
+  // Avaliação da semana anterior (decisão 81).
+  const allAreas = routine.areas ?? [];
+  const review = buildScoreSection(allAreas, weekScores, statsFrom(allAreas, lastActivity), prev[0]!, addDays(prev[0]!, -7));
 
   const projectName = new Map(projects.map((p) => [p.id, p.name]));
   const areas = (routine.areas ?? []).filter((a) => !a.archived);
@@ -94,6 +103,7 @@ export default async function PlanejamentoPage({ searchParams }: { searchParams:
 
   return (
     <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-6">
+      <PlanTabs active="semana" />
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-0">
           <h1 className="text-3xl">Planejar a semana</h1>
@@ -139,6 +149,26 @@ export default async function PlanejamentoPage({ searchParams }: { searchParams:
           </p>
         </section>
       )}
+
+      <section aria-labelledby="avaliacao-semana" className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-3xl bg-card/60 p-4 ring-1 ring-rule sm:p-5">
+        <div>
+          <h2 id="avaliacao-semana" className="text-xl">
+            Como foi a semana passada
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            {formatShortDate(prev[0]!)} a {formatShortDate(prev[6]!)} · nota de 1 a 10 para cada área, com o tempo e as tarefas dela ao lado. Tocar de novo no número apaga.
+          </p>
+        </div>
+        <ScoreBoard
+          key={prev[0]}
+          period="semana"
+          periodStart={prev[0]!}
+          areas={review.areas}
+          noArea={review.noArea}
+          currentLabel="semana passada"
+          previousLabel="semana anterior a ela"
+        />
+      </section>
 
       <section aria-labelledby="foco" className="grid grid-cols-[minmax(0,1fr)] gap-3 rounded-3xl bg-card p-4 ring-1 ring-rule sm:p-5">
         <h2 id="foco" className="text-xl">

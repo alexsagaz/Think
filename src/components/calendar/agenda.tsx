@@ -189,13 +189,39 @@ function DayPanel({
   return (
     <Dialog open={!!day} onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
-        {day && <DayPanelBody key={day.date} day={day} queue={state.queue} run={run} settings={settings} today={today} />}
+        {day && <DayPanelBody key={day.date} day={day} queue={state.queue} run={run} settings={settings} today={today} inDialog />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function DayPanelBody({ day, queue, run, settings, today }: { day: AgendaDay; queue: AgendaState["queue"]; run: Run; settings: CapacitySettings; today: string }) {
+/** Planejar dia (decisão 81): o mesmo painel da agenda, direto na página. */
+export function DayPlanner({ initial, settings, today, date }: BoardProps & { date: string }) {
+  const [state, run] = useAgenda(initial);
+  const day = state.days[date];
+  if (!day) return null;
+  return (
+    <div className="rounded-3xl bg-card p-4 ring-1 ring-rule sm:p-5">
+      <DayPanelBody day={day} queue={state.queue} run={run} settings={settings} today={today} inDialog={false} />
+    </div>
+  );
+}
+
+function DayPanelBody({
+  day,
+  queue,
+  run,
+  settings,
+  today,
+  inDialog,
+}: {
+  day: AgendaDay;
+  queue: AgendaState["queue"];
+  run: Run;
+  settings: CapacitySettings;
+  today: string;
+  inDialog: boolean;
+}) {
   const past = day.date < today;
   const load = planLoad(day.tasks, day.level, settings);
   const [taskTitle, setTaskTitle] = useState("");
@@ -205,6 +231,11 @@ function DayPanelBody({ day, queue, run, settings, today }: { day: AgendaDay; qu
 
   const f = filter.trim().toLocaleLowerCase("pt-BR");
   const shownQueue = queue.filter((t) => !f || t.title.toLocaleLowerCase("pt-BR").includes(f)).slice(0, 30);
+  const title = `${WEEKDAY_LONG[isoWeekday(day.date)]}, ${formatShortDate(day.date)}${day.date === today ? " · hoje" : ""}`;
+  const loadText =
+    load.capacityMin === 0
+      ? "Dia de folga."
+      : `${formatMinutes(load.plannedMin)} planejado de ${formatMinutes(load.capacityMin)}${load.over ? ": passou, vale aliviar." : "."}`;
 
   function addTask(e: FormEvent) {
     e.preventDefault();
@@ -231,17 +262,17 @@ function DayPanelBody({ day, queue, run, settings, today }: { day: AgendaDay; qu
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      <DialogHeader>
-        <DialogTitle>
-          {WEEKDAY_LONG[isoWeekday(day.date)]}, {formatShortDate(day.date)}
-          {day.date === today && " · hoje"}
-        </DialogTitle>
-        <DialogDescription>
-          {load.capacityMin === 0
-            ? "Dia de folga."
-            : `${formatMinutes(load.plannedMin)} planejado de ${formatMinutes(load.capacityMin)}${load.over ? ": passou, vale aliviar." : "."}`}
-        </DialogDescription>
-      </DialogHeader>
+      {inDialog ? (
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{loadText}</DialogDescription>
+        </DialogHeader>
+      ) : (
+        <div>
+          <h2 className="text-xl first-letter:uppercase">{title}</h2>
+          <p className="text-sm text-muted-foreground">{loadText}</p>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Ritmo do dia">
         {CAPACITY_LEVELS.map((l) => (

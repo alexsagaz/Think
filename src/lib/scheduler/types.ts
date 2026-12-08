@@ -44,6 +44,8 @@ export interface Area {
   archived: boolean;
   hiddenInStats: boolean;
   legacyTheme: string | null;
+  /** Área-mãe, quando é subárea (decisão 81). */
+  parentId: string | null;
 }
 
 export const ENERGY_LEVELS = [1, 2, 3, 4, 5] as const;

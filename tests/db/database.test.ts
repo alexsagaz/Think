@@ -85,13 +85,14 @@ afterAll(async () => {
 });
 
 describe("migrations", () => {
-  it("criam as 24 tabelas com RLS ativo", async () => {
+  it("criam as 26 tabelas com RLS ativo", async () => {
     const { rows } = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select c.relname, c.relrowsecurity
          from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where n.nspname = 'public' and c.relkind = 'r' order by c.relname`,
     );
     expect(rows.map((r) => r.relname)).toEqual([
+      "area_scores",
       "areas",
       "day_capacity",
       "execution_records",
@@ -102,6 +103,7 @@ describe("migrations", () => {
       "inbox_items",
       "integrations",
       "links",
+      "month_plans",
       "mood_logs",
       "notes",
       "planning_proposals",
@@ -1097,6 +1099,85 @@ describe("Entrega 1b — cores (decisão 79)", () => {
       expect(p.color).toBeNull();
       await c.query("update public.projects set color = 'menta' where id = $1", [p.id]);
       await expectSqlError("23514", () => c.query("update public.projects set color = 'qualquer' where id = $1", [p.id]));
+    });
+  });
+});
+
+describe("Pacote 3 — roda da vida (decisão 81)", () => {
+  it("subáreas têm um nível só", async () => {
+    await asUser(USER_A, async (c) => {
+      const ins = async (name: string, parent: string | null = null) =>
+        ((await c.query("insert into public.areas (name, parent_id) values ($1, $2) returning id", [name, parent])).rows[0] as { id: string }).id;
+      const mae = await ins("Projetos P3");
+      const filha = await ins("You Bloom P3", mae);
+      await c.query("savepoint s");
+      await expectSqlError("23514", () => ins("Neta P3", filha));
+      await c.query("rollback to savepoint s");
+      const outra = await ins("Outra P3");
+      await expectSqlError("23514", () => c.query("update public.areas set parent_id = $1 where id = $2", [outra, mae]));
+    });
+  });
+
+  it("notas de 1 a 10, por semana (segunda) ou mês (dia 1), uma por período", async () => {
+    await asUser(USER_A, async (c) => {
+      const a = ((await c.query("insert into public.areas (name) values ('Saúde P3') returning id")).rows[0] as { id: string }).id;
+      await c.query("insert into public.area_scores (area_id, period, period_start, score) values ($1, 'semana', '2026-12-07', 7), ($1, 'mes', '2026-12-01', 10)", [a]);
+      for (const bad of [
+        ["semana", "2026-12-08", 5],
+        ["mes", "2026-12-02", 5],
+        ["semana", "2026-12-14", 0],
+        ["semana", "2026-12-14", 11],
+      ] as const) {
+        await c.query("savepoint s");
+        await expectSqlError("23514", () => c.query("insert into public.area_scores (area_id, period, period_start, score) values ($1, $2, $3, $4)", [a, ...bad]));
+        await c.query("rollback to savepoint s");
+      }
+      await expectSqlError("23505", () => c.query("insert into public.area_scores (area_id, period, period_start, score) values ($1, 'semana', '2026-12-07', 3)", [a]));
+    });
+  });
+
+  it("outra conta não vê notas nem plano do mês", async () => {
+    await asUser(
+      USER_A,
+      async (c) => {
+        const a = ((await c.query("insert into public.areas (name) values ('Privada P3') returning id")).rows[0] as { id: string }).id;
+        await c.query("insert into public.area_scores (area_id, period, period_start, score) values ($1, 'mes', '2026-11-01', 6)", [a]);
+        await c.query("insert into public.month_plans (month_start, note) values ('2026-11-01', 'plano')");
+      },
+      { commit: true },
+    );
+    await asUser(USER_B, async (c) => {
+      expect((await c.query("select count(*)::int n from public.area_scores")).rows[0].n).toBe(0);
+      expect((await c.query("select count(*)::int n from public.month_plans")).rows[0].n).toBe(0);
+    });
+  });
+
+  it("mesclar_area passa tudo para o destino e arquiva a origem", async () => {
+    await asUser(USER_A, async (c) => {
+      const ins = async (name: string, parent: string | null = null) =>
+        ((await c.query("insert into public.areas (name, parent_id) values ($1, $2) returning id", [name, parent])).rows[0] as { id: string }).id;
+      const origem = await ins("Hobby M");
+      const sub = await ins("Sub M", origem);
+      const destino = await ins("Criatividade M");
+      await c.query("insert into public.tasks (title, area_id) values ('t1', $1), ('t2', $1)", [origem]);
+      await c.query("insert into public.projects (name, area_id) values ('Proj M', $1)", [origem]);
+      await c.query("insert into public.habits (title, area_id) values ('Hab M', $1)", [origem]);
+      await c.query("insert into public.week_plans (week_start, focus_area_ids) values ('2025-06-02', array[$1::uuid, $2::uuid])", [origem, destino]);
+      await c.query("insert into public.area_scores (area_id, period, period_start, score) values ($1, 'mes', '2026-10-01', 4), ($1, 'mes', '2026-09-01', 5), ($2, 'mes', '2026-09-01', 8)", [origem, destino]);
+
+      const n = (await c.query("select public.mesclar_area($1, $2) n", [origem, destino])).rows[0].n as number;
+      expect(n).toBe(4);
+      expect((await c.query("select count(*)::int n from public.tasks where area_id = $1", [destino])).rows[0].n).toBe(2);
+      expect((await c.query("select archived, parent_id from public.areas where id = $1", [origem])).rows[0]).toEqual({ archived: true, parent_id: null });
+      expect((await c.query("select parent_id from public.areas where id = $1", [sub])).rows[0].parent_id).toBe(destino);
+      expect((await c.query("select focus_area_ids from public.week_plans where week_start = '2025-06-02'")).rows[0].focus_area_ids).toEqual([destino]);
+      const scores = (await c.query("select area_id = $1 as no_destino, period_start::text, score from public.area_scores where area_id in ($1, $2) order by period_start, score desc", [destino, origem])).rows;
+      expect(scores).toEqual([
+        { no_destino: true, period_start: "2026-09-01", score: 8 },
+        { no_destino: false, period_start: "2026-09-01", score: 5 },
+        { no_destino: true, period_start: "2026-10-01", score: 4 },
+      ]);
+      await expectSqlError("23514", () => c.query("select public.mesclar_area($1, $1)", [destino]));
     });
   });
 });
