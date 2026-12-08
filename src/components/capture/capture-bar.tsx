@@ -6,6 +6,7 @@ import {
   Lightbulb,
   ListTodo,
   NotebookPen,
+  Sparkles,
 } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -27,9 +28,10 @@ import { appendDictation } from "@/lib/voice/dictation";
 import type { Project } from "@/lib/db/schemas";
 import { NoteFormDialog } from "@/components/notes/note-form-dialog";
 import { cn } from "@/lib/utils";
+import { AiCaptureDialog } from "./ai-capture-dialog";
 import { ProjectFormDialog } from "./project-form-dialog";
 
-type Mode = null | "tarefa" | "projeto" | "ideia" | "nota";
+type Mode = null | "tarefa" | "projeto" | "ideia" | "nota" | "ia";
 
 function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
@@ -159,6 +161,15 @@ export function CaptureBar({
       >
         <NotebookPen /> Nota
       </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={() => open("ia")}
+        title="A IA separa o texto em tarefas, compromissos, lembretes e compras, e pergunta o que faltar"
+      >
+        <Sparkles /> Organizar com IA
+      </Button>
     </div>
   );
 
@@ -223,6 +234,13 @@ export function CaptureBar({
         onOpenChange={done}
         areas={areas}
         initialName={text}
+      />
+      <AiCaptureDialog
+        open={mode === "ia"}
+        onOpenChange={done}
+        initialText={text}
+        areas={areas}
+        projects={projects}
       />
       <NoteFormDialog
         open={mode === "ideia" || mode === "nota"}

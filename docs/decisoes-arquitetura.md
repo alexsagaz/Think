@@ -306,6 +306,14 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
     - **tempo por área** = minutos de foco e de bloco livre (área da tarefa, ou do projeto) + casa e cuidados concluídos (duração da atividade). Também conta tarefas concluídas e hábitos marcados. Tarefa sem área aparece como "Sem área" (são as antigas, do mercado);
     - página **Roda da vida** no menu Vida, com histórico de notas e tempo. Só mostra e registra; não diagnostica.
 
+82. **Pacote 5, IA (08/12, aprovado pela usuária):**
+    - **provedor: API do Gemini** (Google AI Studio), atrás de uma interface própria (`src/lib/ai/`), para dar para trocar depois. A chave fica só no servidor (`GEMINI_API_KEY`, nas variáveis do Vercel); o modelo é configurável (`GEMINI_MODEL`);
+    - **termos verificados em 08/12** (página de preços do Gemini): o nível gratuito **usa o conteúdo enviado para melhorar os produtos do Google**; o pago não. A cota gratuita é por projeto, muda sem aviso e zera à meia-noite do Pacífico. A usuária decide entre gratuito e pago;
+    - **o que vai para a IA**: só o que a ação precisa. Para completar uma tarefa: título, notas da tarefa e os nomes das áreas e projetos. Para organizar a captura: o texto ditado ou escrito, a data de hoje e os nomes das áreas e projetos. Humor, diário, notas e avaliações **não** são enviados;
+    - **completar tarefa**: botão "Completar com IA" no formulário. A sugestão (área, projeto, duração, prioridade, energia e prazo, se o texto falar) só preenche o formulário; nada é salvo sem a usuária apertar Salvar;
+    - **organizar captura**: botão "Organizar com IA" na captura. A IA separa o texto em tarefas, compromissos, lembretes, compras e notas, e escreve uma pergunta para cada dado que faltar (ex.: "Que horas é o dentista?"). A usuária responde no próprio campo (digitando ou ditando), ajusta, desmarca o que não quiser e salva. Sem segunda chamada à IA;
+    - toda resposta da IA passa por validação (`zod`); ids de área e projeto que não existem são descartados.
+
 ## Lacunas abertas
 
 - ~~Tarefas domésticas sem bloco de tema `casa`~~: resolvido na decisão 36.

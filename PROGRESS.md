@@ -176,12 +176,18 @@
   - **tempo por área**: foco + bloco livre + casa/cuidados concluídos, com tarefas concluídas e hábitos marcados; subárea soma na mãe;
   - página **Roda da vida** (menu Vida): última avaliação do mês em roda, tempo dos últimos 30 dias e histórico mês a mês e semana a semana;
   - testes: tsc ok, 156 unitários, 56 de banco e build ok. Migration aplicada em produção.
-- **Fila nova (decisão 78):** 1a horários, cuidados e voz ✅ → 1b humor, cores e mover para projeto ✅ → 2 agenda ✅ → 3 roda da vida ✅ → 5 IA. O 4 (roteiro) saiu (decisão 79).
+- **5 IA** ✅ no código (08/12, decisão 82), falta a chave:
+  - provedor Gemini atrás de uma interface própria (`src/lib/ai/`), toda resposta validada com zod;
+  - **"Completar com IA"** no formulário de tarefa: sugere área, projeto, duração, prioridade, energia e prazo, com o motivo e "Desfazer". Só preenche o formulário;
+  - **"Organizar com IA"** na captura: separa o texto (digitado ou ditado) em tarefa, compromisso, lembrete, compra ou nota e pergunta o que falta em cada um. Você responde, revisa e salva; nada é salvo sem você;
+  - vai para a IA só o texto, a data de hoje e os nomes das áreas e projetos;
+  - testes: tsc ok, 168 unitários, 56 de banco e build ok. Sem migration.
+- **Fila nova (decisão 78):** 1a horários, cuidados e voz ✅ → 1b humor, cores e mover para projeto ✅ → 2 agenda ✅ → 3 roda da vida ✅ → 5 IA ✅ (falta a chave). O 4 (roteiro) saiu (decisão 79).
 - A fila combinada na decisão 72 terminou. Próximo passo: a usuária usar e dizer o que falta. Depois, a Fase 3 (segundo cérebro).
 
 **Pendências reais**
 - ~~Token de gerenciamento do Supabase~~: renovado pela usuária em 04/12.
-- Chaves da API (Anthropic ou Gemini) e projeto no Google Cloud: só na Fase 7.
+- **`GEMINI_API_KEY` na Vercel** (Settings → Environment Variables) e novo deploy. Sem ela, os botões de IA avisam que a IA não está configurada. O nome do modelo ainda precisa ser confirmado numa chamada real.
 
 ## Próximas fases
 - **2** — planejamento e execução.
