@@ -165,7 +165,12 @@
   - **cores**: 19 cores prontas e "Escolher outra cor" (qualquer cor) para áreas; projetos podem ter cor própria ou usar a da área;
   - **mover para projeto**: botão de pasta na tarefa, com "Sem projeto";
   - testes: tsc ok, 138 unitários, 52 de banco e build ok. Migration de cores aplicada em produção.
-- **Fila nova (decisão 78):** 1a horários, cuidados e voz → 1b humor, cores e mover para projeto → 2 agenda → 3 roda da vida → 5 IA. O 4 (roteiro) saiu (decisão 79).
+- **2 Agenda** ✅ (08/12, decisão 80):
+  - Calendário com visão **Mês**: cada dia mostra compromissos, tarefas e lembretes (pontinhos no celular, texto no computador) e uma faixa quando o ritmo do dia é diferente do padrão;
+  - **painel do dia** (toque num dia do mês ou na faixa de dias das visões Dia e Semana): ritmo, compromissos (criar e excluir), tarefas (criar, puxar da fila, concluir, tirar do dia) e lembretes;
+  - setas, "Hoje" e "Ir para data" nas três visões;
+  - testes: tsc ok, 147 unitários, 52 de banco e build ok. Sem migration.
+- **Fila nova (decisão 78):** 1a horários, cuidados e voz ✅ → 1b humor, cores e mover para projeto ✅ → 2 agenda ✅ → 3 roda da vida → 5 IA. O 4 (roteiro) saiu (decisão 79).
 - A fila combinada na decisão 72 terminou. Próximo passo: a usuária usar e dizer o que falta. Depois, a Fase 3 (segundo cérebro).
 
 **Pendências reais**

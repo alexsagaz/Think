@@ -287,6 +287,12 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
       - cores: paleta maior, cor personalizada (`#rrggbb`) nas áreas e cor também nos projetos (opcional; sem cor, o projeto usa a da área);
       - atalho "Mover para projeto" na lista de tarefas.
 
+80. **Pacote 2, Agenda (08/12, aprovado pela usuária):**
+    - o Calendário ganha a visão **Mês**, ao lado de Dia e Semana. Cada dia mostra o nível de capacidade, os compromissos, as tarefas planejadas e os lembretes. No celular, cada dia mostra pontinhos e o detalhe abre ao tocar;
+    - **planejar direto na agenda**: tocar num dia (no mês, ou na faixa de dias das visões Dia e Semana) abre o painel do dia. Lá dá para trocar o nível, criar tarefa no dia, puxar tarefa da fila, tirar tarefa do dia, concluir, criar e excluir compromisso e marcar lembrete. Usa as mesmas ações do Hoje e do Planejar (nada de tabela nova);
+    - **navegar além da semana**: setas, "Hoje" e "Ir para data" nas três visões;
+    - arrastar e soltar no mês fica para depois (frágil no celular).
+
 ## Lacunas abertas
 
 - ~~Tarefas domésticas sem bloco de tema `casa`~~: resolvido na decisão 36.

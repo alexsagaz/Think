@@ -43,7 +43,7 @@ function reduce(s: State, p: Patch): State {
   };
 }
 
-const LEVEL_BG: Record<CapacityLevel, string> = { folga: "bg-algodao", leve: "bg-broto", normal: "bg-amarelo", cheio: "bg-laranja" };
+export const LEVEL_BG: Record<CapacityLevel, string> = { folga: "bg-algodao", leve: "bg-broto", normal: "bg-amarelo", cheio: "bg-laranja" };
 
 /** Semana por capacidade (decisão 70): cada dia com o seu nível e as tarefas que cabem nele. */
 export function WeekBoard({ days, queue, settings, today }: { days: WeekDayView[]; queue: PlanTaskView[]; settings: CapacitySettings; today: string }) {
