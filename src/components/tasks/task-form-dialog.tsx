@@ -1,7 +1,9 @@
 "use client";
 
+import { Loader2, Sparkles, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { suggestTaskAction } from "@/app/(app)/ai-actions";
 import { saveTaskAction } from "@/app/(app)/task-actions";
 import type { TaskView } from "@/components/day/types";
 import type { AreaView } from "@/components/calendar/types";
@@ -16,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { Project } from "@/lib/db/schemas";
 import { ENERGY_LABEL, PRIORITY_LABEL } from "@/lib/labels";
 import { ENERGY_LEVELS } from "@/lib/scheduler/types";
+import { localPartsOf } from "@/lib/scheduler/time";
 
 interface FormState {
   title: string;
@@ -41,7 +44,7 @@ function initial(task: TaskView | null, initialTitle = "", projectId: string | n
     priority: String(task?.priority ?? 3),
     energy: task?.energyLevel ? String(task.energyLevel) : "none",
     minutes: task?.estimatedMin ? String(task.estimatedMin) : "",
-    deadline: task?.deadlineAt ? task.deadlineAt.slice(0, 10) : "",
+    deadline: task?.deadlineAt ? localPartsOf(task.deadlineAt).date : "",
     divisible: task?.divisibility === "divisivel",
     minSession: task?.minSessionMin ? String(task.minSessionMin) : "",
   };
@@ -72,14 +75,38 @@ export function TaskFormDialog({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   const titleRef = useRef<HTMLInputElement>(null);
+  const [thinking, startThinking] = useTransition();
+  // Sugestão da IA aplicada: o que ela mudou e o formulário de antes (para desfazer).
+  const [aiNote, setAiNote] = useState<{ reason: string; before: FormState } | null>(null);
 
   useEffect(() => {
     if (open) {
       setForm(initial(task, initialTitle, projectId));
       setExpanded(!compact);
       setErrors({});
+      setAiNote(null);
     }
   }, [open, task, compact, initialTitle, projectId]);
+
+  /** Completar com IA (decisão 82): preenche o formulário; só salva quando ela apertar Salvar. */
+  const complete = () =>
+    startThinking(async () => {
+      const r = await suggestTaskAction({ title: form.title, notes: form.notes });
+      if (!r.ok) return void toast.error(r.error);
+      const s = r.data;
+      const before = form;
+      setForm((f) => ({
+        ...f,
+        areaId: s.areaId ?? f.areaId,
+        project: s.projectId ?? f.project,
+        minutes: s.estimatedMin != null ? String(s.estimatedMin) : f.minutes,
+        priority: s.priority != null ? String(s.priority) : f.priority,
+        energy: s.energyLevel != null ? String(s.energyLevel) : f.energy,
+        deadline: s.deadline ?? f.deadline,
+      }));
+      setExpanded(true);
+      setAiNote({ reason: s.reason || "Campos sugeridos pela IA.", before });
+    });
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -132,6 +159,29 @@ export function TaskFormDialog({
             <Label htmlFor="tarefa-titulo">Tarefa</Label>
             <Input ref={titleRef} id="tarefa-titulo" autoFocus value={form.title} maxLength={200} onChange={(e) => set("title", e.target.value)} placeholder="Ex.: gravar o vídeo do bordado" />
             {err("title")}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" size="sm" variant="outline" disabled={thinking || !form.title.trim()} onClick={complete}>
+                {thinking ? <Loader2 className="animate-spin" /> : <Sparkles />} Completar com IA
+              </Button>
+              {aiNote && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setForm(aiNote.before);
+                    setAiNote(null);
+                  }}
+                >
+                  <Undo2 /> Desfazer
+                </Button>
+              )}
+            </div>
+            {aiNote && (
+              <p className="rounded-xl bg-broto/30 px-3 py-2 text-xs">
+                <strong>Sugestão da IA:</strong> {aiNote.reason} Confira os campos abaixo; nada foi salvo ainda.
+              </p>
+            )}
           </div>
 
           {!expanded ? (

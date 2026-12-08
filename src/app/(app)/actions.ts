@@ -1,7 +1,7 @@
 "use server";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import { DbError } from "@/lib/db/errors";
 import {
   assignWeekday,
@@ -35,7 +35,7 @@ async function run(fn: (db: SupabaseClient) => Promise<ActionResult>): Promise<A
     const user = await getCurrentUser(db);
     if (!user) return { ok: false, error: "Sua sessão expirou. Entre novamente." };
     const result = await fn(db);
-    if (result.ok) revalidatePath("/", "layout");
+    if (result.ok) refresh();
     return result;
   } catch (error) {
     if (error instanceof DbError || error instanceof SupabaseConfigError) {

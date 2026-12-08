@@ -85,18 +85,27 @@ afterAll(async () => {
 });
 
 describe("migrations", () => {
-  it("criam as 18 tabelas com RLS ativo", async () => {
+  it("criam as 26 tabelas com RLS ativo", async () => {
     const { rows } = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select c.relname, c.relrowsecurity
          from pg_class c join pg_namespace n on n.oid = c.relnamespace
         where n.nspname = 'public' and c.relkind = 'r' order by c.relname`,
     );
     expect(rows.map((r) => r.relname)).toEqual([
+      "area_scores",
       "areas",
+      "day_capacity",
       "execution_records",
+      "free_blocks",
+      "habit_checks",
+      "habits",
       "ideas",
       "inbox_items",
       "integrations",
+      "links",
+      "month_plans",
+      "mood_logs",
+      "notes",
       "planning_proposals",
       "projects",
       "recurring_activities",
@@ -690,5 +699,485 @@ describe("foco da semana", () => {
     await expectSqlError("23505", () => asUser(USER_A, (c) => c.query("insert into public.week_plans (week_start) values ('2026-11-30')")));
     const seen = await asUser(USER_B, async (c) => (await c.query("select count(*)::int n from public.week_plans")).rows[0].n);
     expect(seen).toBe(0);
+  });
+});
+
+describe("Etapa 1A — manutenção diária e Execução", () => {
+  const q = async <T = Record<string, unknown>>(c: pg.Client, sql: string, params: unknown[] = []) =>
+    (await c.query(sql, params)).rows as T[];
+  const one = async <T = Record<string, unknown>>(c: pg.Client, sql: string, params: unknown[] = []) => (await q<T>(c, sql, params))[0]!;
+
+  async function task(c: pg.Client, title: string, status = "na_fila") {
+    return (await one<{ id: string }>(c, "insert into public.tasks (title, status) values ($1, $2) returning id", [title, status])).id;
+  }
+
+  it("manutenção diária devolve tarefas vencidas só uma vez por dia", async () => {
+    await asUser(USER_A, async (c) => {
+      const id = await task(c, "Tarefa vencida", "agendada");
+      expect((await one<{ n: number }>(c, "select public.manutencao_diaria('2026-11-30') n")).n).toBe(1);
+      expect((await one<{ status: string }>(c, "select status from public.tasks where id = $1", [id])).status).toBe("na_fila");
+      // No mesmo dia, não roda de novo (mesmo que exista outra tarefa vencida).
+      await task(c, "Outra vencida", "agendada");
+      expect((await one<{ n: number }>(c, "select public.manutencao_diaria('2026-11-30') n")).n).toBe(0);
+      // No dia seguinte, roda.
+      expect((await one<{ n: number }>(c, "select public.manutencao_diaria('2026-12-01') n")).n).toBe(1);
+    });
+  });
+
+  it("subpassos: no máximo 12", async () => {
+    const steps = JSON.stringify(Array.from({ length: 13 }, (_, i) => ({ text: `passo ${i}`, done: false })));
+    await expectSqlError("23514", () => asUser(USER_A, (c) => c.query("insert into public.tasks (title, steps) values ('x', $1::jsonb)", [steps])));
+  });
+
+  it("iniciar foco: uma sessão aberta por vez, duração válida e só tarefas próprias", async () => {
+    await asUser(USER_A, async (c) => {
+      const id = await task(c, "Editar reel do bordado");
+      const s = (await one<{ s: string }>(c, "select public.iniciar_sessao_foco($1, 45) s", [id])).s;
+      const row = await one<{ ended_at: string | null; planned_min: number }>(c, "select ended_at, planned_min from public.task_sessions where id = $1", [s]);
+      expect(row).toEqual({ ended_at: null, planned_min: 45 });
+      await expect(c.query("select public.iniciar_sessao_foco($1, 45)", [id])).rejects.toMatchObject({ code: "P0001", message: "Já existe um foco ou bloco em andamento." });
+    });
+    await asUser(USER_A, async (c) => {
+      const id = await task(c, "Outra");
+      await expect(c.query("select public.iniciar_sessao_foco($1, 0)", [id])).rejects.toMatchObject({ code: "P0001" });
+    });
+    const idA = await asUser(USER_A, (c) => task(c, "Só da A"), { commit: true });
+    await expectSqlError("P0001", () => asUser(USER_B, (c) => c.query("select public.iniciar_sessao_foco($1, 45)", [idA])));
+  });
+
+  it("encerrar foco limita os minutos ao planejado e, se pedido, conclui a tarefa e os encaixes", async () => {
+    await asUser(USER_A, async (c) => {
+      const id = await task(c, "Bordar flor", "agendada");
+      const bloco = (await one<{ id: string }>(c, "select id from public.routine_blocks where accepts_tasks limit 1")).id;
+      await c.query(
+        `insert into public.scheduled_items (date, start_at, end_at, source, routine_block_id, task_id, title, kind, status)
+         values ('2026-12-02', '2026-12-02T12:00:00Z', '2026-12-02T13:00:00Z', 'tarefa', $1, $2, 'Bordar flor', 'remanejavel_dia', 'planejado')`,
+        [bloco, id],
+      );
+      // Sessão "esquecida" aberta há 70 minutos, planejada para 45.
+      const s = (
+        await one<{ id: string }>(
+          c,
+          "insert into public.task_sessions (task_id, started_at, planned_min) values ($1, now() - interval '70 minutes', 45) returning id",
+          [id],
+        )
+      ).id;
+      await c.query("select public.registrar_interrupcao($1, 'Asta pediu atenção')", [s]);
+      expect((await one<{ m: number }>(c, "select public.registrar_sessao_foco($1, 'parei no miolo', true) m", [s])).m).toBe(45);
+      const sess = await one<{ minutes: number; notes: string; n: number; dur: number }>(
+        c,
+        "select minutes, notes, jsonb_array_length(interruptions) n, extract(epoch from ended_at - started_at)::int / 60 dur from public.task_sessions where id = $1",
+        [s],
+      );
+      expect(sess).toEqual({ minutes: 45, notes: "parei no miolo", n: 1, dur: 45 });
+      expect((await one<{ status: string }>(c, "select status from public.tasks where id = $1", [id])).status).toBe("concluida");
+      expect((await one<{ status: string }>(c, "select status from public.scheduled_items where task_id = $1", [id])).status).toBe("concluido");
+      expect((await one<{ outcome: string; actual_min: number }>(c, "select outcome, actual_min from public.execution_records where task_id = $1", [id]))).toEqual({
+        outcome: "concluida",
+        actual_min: 45,
+      });
+      // Não encerra duas vezes nem aceita interrupção depois de encerrada.
+      await expect(c.query("select public.registrar_sessao_foco($1, null, false)", [s])).rejects.toMatchObject({ code: "P0001" });
+    });
+  });
+
+  it("encerrar sem concluir mantém a tarefa na fila e conta os minutos reais", async () => {
+    await asUser(USER_A, async (c) => {
+      const id = await task(c, "Estudar Figma");
+      const s = (
+        await one<{ id: string }>(c, "insert into public.task_sessions (task_id, started_at, planned_min) values ($1, now() - interval '20 minutes 30 seconds', 45) returning id", [id])
+      ).id;
+      expect((await one<{ m: number }>(c, "select public.registrar_sessao_foco($1, '', false) m", [s])).m).toBe(20);
+      expect((await one<{ status: string }>(c, "select status from public.tasks where id = $1", [id])).status).toBe("na_fila");
+      expect((await one<{ notes: string | null }>(c, "select notes from public.task_sessions where id = $1", [s])).notes).toBeNull();
+    });
+  });
+
+  it("outra usuária não encerra, não anota nem vê a sessão alheia", async () => {
+    const s = await asUser(
+      USER_A,
+      async (c) => {
+        const id = await task(c, "Sessão da A");
+        return (await one<{ s: string }>(c, "select public.iniciar_sessao_foco($1, 45) s", [id])).s;
+      },
+      { commit: true },
+    );
+    await expectSqlError("P0001", () => asUser(USER_B, (c) => c.query("select public.registrar_sessao_foco($1, null, true)", [s])));
+    await expectSqlError("P0001", () => asUser(USER_B, (c) => c.query("select public.registrar_interrupcao($1, 'oi')", [s])));
+    const seen = await asUser(USER_B, async (c) => (await one<{ n: number }>(c, "select count(*)::int n from public.task_sessions where id = $1", [s])).n);
+    expect(seen).toBe(0);
+  });
+});
+
+describe("Fase 2.1 — rotina por capacidade", () => {
+  const one = async <T = Record<string, unknown>>(c: pg.Client, sql: string, params: unknown[] = []) =>
+    (await c.query(sql, params)).rows[0] as T;
+  const task = async (c: pg.Client, title: string) =>
+    (await one<{ id: string }>(c, "insert into public.tasks (title) values ($1) returning id", [title])).id;
+
+  it("rotina flexível: desativa blocos antigos, cria Trabalho seg–sáb e hábitos, sem repetir", async () => {
+    // USER_A já tem a rotina-base (testes anteriores). A função roda como dona do banco, como na migration.
+    await db.query("select public._aplicar_rotina_flexivel($1)", [USER_A]);
+    await db.query("select public._aplicar_rotina_flexivel($1)", [USER_A]);
+    await asUser(USER_A, async (c) => {
+      const active = await c.query<{ title: string; weekdays: number[]; start_time: string; end_time: string }>(
+        "select title, weekdays, start_time::text, end_time::text from public.routine_blocks where active",
+      );
+      expect(active.rows).toEqual([{ title: "Trabalho", weekdays: [1, 2, 3, 4, 5, 6], start_time: "08:00:00", end_time: "14:00:00" }]);
+      const profiles = await c.query<{ key: string; weekdays: number[] }>("select key, weekdays from public.routine_profiles order by key");
+      expect(profiles.rows.find((p) => p.key === "semana_flexivel")?.weekdays).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      expect(profiles.rows.filter((p) => p.key !== "semana_flexivel").every((p) => p.weekdays.length === 0)).toBe(true);
+      const inactive = await one<{ n: number }>(c, "select count(*)::int n from public.routine_blocks where not active");
+      expect(inactive.n).toBeGreaterThan(0);
+      const habits = await c.query<{ title: string; target_per_week: number }>("select title, target_per_week from public.habits order by position");
+      expect(habits.rows).toEqual([
+        { title: "Páginas matinais", target_per_week: 5 },
+        { title: "Academia / exercício", target_per_week: 3 },
+      ]);
+    });
+    // Ninguém autenticado chama a função de migração.
+    await expectSqlError("42501", () => asUser(USER_A, (c) => c.query("select public._aplicar_rotina_flexivel($1)", [USER_A])));
+  });
+
+  it("hábitos: uma marcação por dia, só da própria usuária", async () => {
+    const habitId = await asUser(
+      USER_A,
+      async (c) => (await one<{ id: string }>(c, "insert into public.habits (title, target_per_week) values ('Ler', 4) returning id")).id,
+      { commit: true },
+    );
+    await asUser(USER_A, async (c) => {
+      await c.query("insert into public.habit_checks (habit_id, date) values ($1, '2026-12-07')", [habitId]);
+      await expectSqlError("23505", () => c.query("insert into public.habit_checks (habit_id, date) values ($1, '2026-12-07')", [habitId]));
+    });
+    await expectSqlError("23514", () => asUser(USER_A, (c) => c.query("insert into public.habits (title, target_per_week) values ('X', 8)")));
+    // B não vê o hábito de A nem consegue marcar nele.
+    const seen = await asUser(USER_B, async (c) => (await one<{ n: number }>(c, "select count(*)::int n from public.habits where id = $1", [habitId])).n);
+    expect(seen).toBe(0);
+    await expectSqlError("23503", () => asUser(USER_B, (c) => c.query("insert into public.habit_checks (habit_id, date) values ($1, '2026-12-07')", [habitId])));
+  });
+
+  it("capacidade do dia: um nível por data e por usuária", async () => {
+    await asUser(USER_A, async (c) => {
+      await c.query("insert into public.day_capacity (date, level) values ('2026-12-07', 'leve')");
+      await expectSqlError("23505", () => c.query("insert into public.day_capacity (date, level) values ('2026-12-07', 'cheio')"));
+    });
+    await expectSqlError("23514", () => asUser(USER_A, (c) => c.query("insert into public.day_capacity (date, level) values ('2026-12-08', 'muito')")));
+    await asUser(USER_B, (c) => c.query("insert into public.day_capacity (date, level) values ('2026-12-07', 'cheio')"));
+  });
+
+  it("plano do dia: horário só com data; compromisso entra na agenda por data", async () => {
+    await asUser(USER_A, async (c) => {
+      const id = await task(c, "Separar linhas");
+      await c.query("update public.tasks set planned_for = '2026-12-07', planned_time = '15:30' where id = $1", [id]);
+      await expectSqlError("23514", () => c.query("update public.tasks set planned_for = null where id = $1", [id]));
+    });
+    await asUser(USER_A, async (c) => {
+      await c.query(
+        `insert into public.scheduled_items (date, start_at, end_at, source, title, kind, notes)
+         values ('2026-12-07', '2026-12-07T18:00:00-03:00', '2026-12-07T19:00:00-03:00', 'compromisso', 'Dentista', 'ancora_fixa', 'levar exame')`,
+      );
+      await expectSqlError("23514", () =>
+        c.query(
+          `insert into public.scheduled_items (date, start_at, end_at, source, title, kind)
+           values ('2026-12-07', '2026-12-07T18:00:00-03:00', '2026-12-07T19:00:00-03:00', 'outro', 'X', 'ancora_fixa')`,
+        ),
+      );
+    });
+  });
+});
+
+describe("Entrega 1.5 — notas, ligações e captura", () => {
+  const one = async <T = Record<string, unknown>>(c: pg.Client, sql: string, params: unknown[] = []) =>
+    (await c.query(sql, params)).rows[0] as T;
+
+  it("triagem: ideia e nota viram notas; arquivar tira da Caixa de entrada", async () => {
+    await asUser(USER_A, async (c) => {
+      const add = async (text: string) => (await one<{ id: string }>(c, "insert into public.inbox_items (text) values ($1) returning id", [text])).id;
+      const a = await add("bastidor com flores secas");
+      const b = await add("anotar medidas da gola: 38 cm, folga de 2 cm");
+      const d = await add("talvez depois");
+      const ideia = (await one<{ id: string }>(c, "select public.triar_item($1, 'ideia', '{}'::jsonb) id", [a])).id;
+      const nota = (await one<{ id: string }>(c, "select public.triar_item($1, 'nota', $2::jsonb) id", [b, JSON.stringify({ title: "Medidas da gola" })])).id;
+      await c.query("select public.triar_item($1, 'arquivar', '{}'::jsonb)", [d]);
+      const notes = (await c.query("select id, kind, title, body from public.notes where id = any($1) order by kind", [[ideia, nota]])).rows;
+      expect(notes.map((n) => [n.kind, n.title, n.body])).toEqual([
+        ["ideia", "bastidor com flores secas", ""],
+        ["nota", "Medidas da gola", "anotar medidas da gola: 38 cm, folga de 2 cm"],
+      ]);
+      const status = (await c.query("select status, result_type from public.inbox_items where id = any($1) order by text", [[a, b, d]])).rows;
+      expect(status).toEqual([
+        { status: "triada", result_type: "nota" },
+        { status: "triada", result_type: "ideia" },
+        { status: "arquivada", result_type: null },
+      ]);
+    });
+  });
+
+  it("ligações: só entre registros próprios, sem duplicar, e somem com o registro", async () => {
+    const ids = await asUser(
+      USER_A,
+      async (c) => {
+        const note = (await one<{ id: string }>(c, "insert into public.notes (title, body) values ('Referências de bordado', '# Ideias') returning id")).id;
+        const proj = (await one<{ id: string }>(c, "insert into public.projects (name) values ('Coleção de verão') returning id")).id;
+        await c.query("insert into public.links (from_type, from_id, to_type, to_id) values ('nota', $1, 'projeto', $2)", [note, proj]);
+        // Savepoint: o erro esperado não pode abortar a transação que vai ser gravada.
+        await c.query("savepoint dup");
+        await expectSqlError("23505", () => c.query("insert into public.links (from_type, from_id, to_type, to_id) values ('nota', $1, 'projeto', $2)", [note, proj]));
+        await c.query("rollback to savepoint dup");
+        return { note, proj };
+      },
+      { commit: true },
+    );
+    // B não liga nada a registros de A (nem vê as ligações).
+    await expectSqlError("P0001", () =>
+      asUser(USER_B, async (c) => {
+        const mine = (await one<{ id: string }>(c, "insert into public.notes (title) values ('minha') returning id")).id;
+        await c.query("insert into public.links (from_type, from_id, to_type, to_id) values ('nota', $1, 'projeto', $2)", [mine, ids.proj]);
+      }),
+    );
+    await expectSqlError("23514", () => asUser(USER_A, (c) => c.query("insert into public.links (from_type, from_id, to_type, to_id) values ('nota', $1, 'nota', $1)", [ids.note])));
+    const left = await asUser(USER_A, async (c) => {
+      await c.query("delete from public.projects where id = $1", [ids.proj]);
+      return (await one<{ n: number }>(c, "select count(*)::int n from public.links where from_id = $1", [ids.note])).n;
+    });
+    expect(left).toBe(0);
+    const seen = await asUser(USER_B, async (c) => (await one<{ n: number }>(c, "select count(*)::int n from public.notes where id = $1", [ids.note])).n);
+    expect(seen).toBe(0);
+  });
+
+  it("notas: tipo e status válidos", async () => {
+    await expectSqlError("23514", () => asUser(USER_A, (c) => c.query("insert into public.notes (title, kind) values ('x', 'foto')")));
+    await expectSqlError("23514", () => asUser(USER_A, (c) => c.query("insert into public.notes (title) values ('')")));
+  });
+});
+
+describe("Entregas 1.3 e 1.4 — humor e busca", () => {
+  const one = async <T = Record<string, unknown>>(c: pg.Client, sql: string, params: unknown[] = []) =>
+    (await c.query(sql, params)).rows[0] as T;
+
+  it("humor: um registro por dia, de 1 a 5, só da própria conta", async () => {
+    await asUser(USER_A, async (c) => {
+      await c.query("insert into public.mood_logs (date, mood) values ('2026-12-04', 4)");
+      await c.query(
+        "insert into public.mood_logs (date, mood, note) values ('2026-12-04', 2, 'dormi mal') on conflict (user_id, date) do update set mood = excluded.mood, note = excluded.note",
+      );
+      const r = await one<{ mood: number; note: string; n: number }>(c, "select mood, note, (select count(*)::int from public.mood_logs) n from public.mood_logs");
+      expect(r).toEqual({ mood: 2, note: "dormi mal", n: 1 });
+      await c.query("savepoint s");
+      await expectSqlError("23514", () => c.query("insert into public.mood_logs (date, mood) values ('2026-12-05', 6)"));
+      await c.query("rollback to savepoint s");
+    }, { commit: true });
+    const seen = await asUser(USER_B, async (c) => (await one<{ n: number }>(c, "select count(*)::int n from public.mood_logs")).n);
+    expect(seen).toBe(0);
+  });
+
+  it("busca: sem acento, por prefixo e por plural, e só nos registros da conta", async () => {
+    await asUser(
+      USER_A,
+      async (c) => {
+        await c.query("insert into public.notes (title, body, kind) values ('Encadernação copta', 'Costura com agulha curva', 'nota')");
+        await c.query("insert into public.tasks (title, notes) values ('Comprar linhas de bordado', 'verde-oliva')");
+        await c.query("insert into public.projects (name, goal) values ('Clube de Cartas', 'primeira edição em dezembro')");
+        await c.query("insert into public.reminders (title, remind_on) values ('Pagar o boleto da gráfica', '2026-12-10')");
+      },
+      { commit: true },
+    );
+    const busca = (uid: string, q: string) =>
+      asUser(uid, async (c) => (await c.query("select tipo, titulo from public.buscar($1)", [q])).rows as { tipo: string; titulo: string }[]);
+
+    expect(await busca(USER_A, "encadernacao")).toEqual([{ tipo: "nota", titulo: "Encadernação copta" }]);
+    expect(await busca(USER_A, "encad")).toEqual([{ tipo: "nota", titulo: "Encadernação copta" }]);
+    expect((await busca(USER_A, "linha")).map((r) => r.tipo)).toEqual(["tarefa"]);
+    expect((await busca(USER_A, "edicao dezembro")).map((r) => r.tipo)).toEqual(["projeto"]);
+    expect((await busca(USER_A, "grafica")).map((r) => r.tipo)).toEqual(["lembrete"]);
+    expect(await busca(USER_A, "  ?? ")).toEqual([]);
+    expect(await busca(USER_B, "encadernacao")).toEqual([]);
+    await expectSqlError("42501", () => asUser(null, (c) => c.query("select * from public.buscar('x')")));
+  });
+});
+
+describe("Bloco livre (decisão 77)", () => {
+  const one = async <T = Record<string, unknown>>(c: pg.Client, sql: string, params: unknown[] = []) =>
+    (await c.query(sql, params)).rows[0] as T;
+  const task = async (c: pg.Client, title: string) => (await one<{ id: string }>(c, "insert into public.tasks (title) values ($1) returning id", [title])).id;
+
+  // Testes anteriores deixam uma sessão de foco aberta; o bloco precisa começar sem nada em andamento.
+  beforeAll(() => asUser(USER_A, (c) => c.query("delete from public.task_sessions where ended_at is null"), { commit: true }));
+
+  it("divide o tempo entre as tarefas, conclui só as marcadas e não conta como foco", async () => {
+    await asUser(USER_A, async (c) => {
+      const a = await task(c, "Devolver produto");
+      const b = await task(c, "Ir ao mercado");
+      const z = await task(c, "Passar na farmácia");
+      const block = (await one<{ id: string }>(c, "select public.iniciar_bloco_livre($1::uuid[]) id", [[a, b, z]])).id;
+
+      // Nada de foco ou outro bloco junto.
+      await c.query("savepoint s");
+      await expect(c.query("select public.iniciar_sessao_foco($1, 25)", [a])).rejects.toThrow(/em andamento/);
+      await c.query("rollback to savepoint s");
+      await expect(c.query("select public.iniciar_bloco_livre($1::uuid[])", [[a]])).rejects.toThrow(/em andamento/);
+      await c.query("rollback to savepoint s");
+
+      // Marcada só a primeira e a terceira; feitas precisam ser do bloco.
+      await c.query("update public.free_blocks set done_ids = $2::uuid[], started_at = now() - interval '80 minutes' where id = $1", [block, [a, z]]);
+      await expect(c.query("update public.free_blocks set done_ids = array[gen_random_uuid()] where id = $1", [block])).rejects.toMatchObject({ code: "23514" });
+      await c.query("rollback to savepoint s");
+      await c.query("update public.free_blocks set done_ids = $2::uuid[], started_at = now() - interval '80 minutes' where id = $1", [block, [a, z]]);
+
+      expect((await one<{ m: number }>(c, "select public.encerrar_bloco_livre($1, ' fila do mercado ') m", [block])).m).toBe(80);
+
+      const sessions = (await c.query("select task_id, minutes, kind from public.task_sessions where task_id = any($1::uuid[]) order by minutes desc, task_id", [[a, b, z]])).rows as { task_id: string; minutes: number; kind: string }[];
+      expect(sessions.map((s) => s.kind)).toEqual(["livre", "livre", "livre"]);
+      expect(sessions.reduce((sum, s) => sum + s.minutes, 0)).toBe(80);
+      expect(sessions.find((s) => s.task_id === a)?.minutes).toBe(27);
+
+      const status = Object.fromEntries(
+        ((await c.query("select id, status from public.tasks where id = any($1::uuid[])", [[a, b, z]])).rows as { id: string; status: string }[]).map((r) => [r.id, r.status]),
+      );
+      expect(status).toEqual({ [a]: "concluida", [b]: "na_fila", [z]: "concluida" });
+      expect((await one<{ notes: string; aberto: boolean }>(c, "select notes, ended_at is null aberto from public.free_blocks where id = $1", [block]))).toEqual({ notes: "fila do mercado", aberto: false });
+
+      // Depois de voltar, o foco libera.
+      await c.query("select public.iniciar_sessao_foco($1, 25)", [b]);
+    });
+  });
+
+  it("valida as tarefas e respeita a conta", async () => {
+    await asUser(USER_A, async (c) => {
+      await c.query("savepoint s");
+      await expect(c.query("select public.iniciar_bloco_livre('{}'::uuid[])")).rejects.toThrow(/1 a 10/);
+      await c.query("rollback to savepoint s");
+      const done = (await one<{ id: string }>(c, "insert into public.tasks (title, status, completed_at) values ('Feita', 'concluida', now()) returning id")).id;
+      await expect(c.query("select public.iniciar_bloco_livre($1::uuid[])", [[done]])).rejects.toThrow(/não foi encontrada/);
+    });
+    const other = await asUser(USER_A, async (c) => task(c, "Só da A"), { commit: true });
+    await expect(asUser(USER_B, (c) => c.query("select public.iniciar_bloco_livre($1::uuid[])", [[other]]))).rejects.toThrow(/não foi encontrada/);
+    await expectSqlError("42501", () => asUser(null, (c) => c.query("select public.iniciar_bloco_livre('{}'::uuid[])")));
+  });
+
+  it("bloco esquecido aberto conta no máximo 12 horas", async () => {
+    await asUser(USER_A, async (c) => {
+      const a = await task(c, "Resolver coisas na rua");
+      const block = (await one<{ id: string }>(c, "select public.iniciar_bloco_livre($1::uuid[]) id", [[a]])).id;
+      await c.query("update public.free_blocks set started_at = now() - interval '30 hours' where id = $1", [block]);
+      expect((await one<{ m: number }>(c, "select public.encerrar_bloco_livre($1, null) m", [block])).m).toBe(720);
+    });
+  });
+});
+
+describe("Entrega 1a — horários e cuidados (decisão 78)", () => {
+  it("horário padrão em atividade e hábito, horário do dia na ocorrência, e sem tema vira cuidado", async () => {
+    await asUser(USER_A, async (c) => {
+      const a = (
+        await c.query(
+          "insert into public.recurring_activities (title, theme, kind, weekdays, duration_min, preferred_time) values ('Tomar banho', 'pessoal', 'remanejavel_semana', '{1,2,3,4,5,6,7}', 30, '19:00') returning id, preferred_time::text t",
+        )
+      ).rows[0] as { id: string; t: string };
+      expect(a.t).toBe("19:00:00");
+      await c.query(
+        "insert into public.recurring_occurrences (activity_id, original_date, planned_date, status, planned_time) values ($1, '2026-12-07', '2026-12-07', 'pendente', '16:30')",
+        [a.id],
+      );
+      const o = (await c.query("select planned_time::text t from public.recurring_occurrences where activity_id = $1", [a.id])).rows[0] as { t: string };
+      expect(o.t).toBe("16:30:00");
+      const h = (await c.query("insert into public.habits (title, preferred_time) values ('Ler', '22:00') returning preferred_time::text t")).rows[0] as { t: string };
+      expect(h.t).toBe("22:00:00");
+    });
+  });
+});
+
+describe("Entrega 1b — cores (decisão 79)", () => {
+  it("áreas e projetos aceitam paleta nova e #rrggbb; recusam o resto", async () => {
+    await asUser(USER_A, async (c) => {
+      await c.query("insert into public.areas (name, color) values ('Finanças', 'lavanda'), ('Criatividade', '#A1B2C3')");
+      await c.query("savepoint s");
+      await expectSqlError("23514", () => c.query("insert into public.areas (name, color) values ('X', 'roxo')"));
+      await c.query("rollback to savepoint s");
+      await expectSqlError("23514", () => c.query("insert into public.areas (name, color) values ('Y', '#abc')"));
+      await c.query("rollback to savepoint s");
+      const p = (await c.query("insert into public.projects (name) values ('Projeto com cor') returning id, color")).rows[0] as { id: string; color: string | null };
+      expect(p.color).toBeNull();
+      await c.query("update public.projects set color = 'menta' where id = $1", [p.id]);
+      await expectSqlError("23514", () => c.query("update public.projects set color = 'qualquer' where id = $1", [p.id]));
+    });
+  });
+});
+
+describe("Pacote 3 — roda da vida (decisão 81)", () => {
+  it("subáreas têm um nível só", async () => {
+    await asUser(USER_A, async (c) => {
+      const ins = async (name: string, parent: string | null = null) =>
+        ((await c.query("insert into public.areas (name, parent_id) values ($1, $2) returning id", [name, parent])).rows[0] as { id: string }).id;
+      const mae = await ins("Projetos P3");
+      const filha = await ins("You Bloom P3", mae);
+      await c.query("savepoint s");
+      await expectSqlError("23514", () => ins("Neta P3", filha));
+      await c.query("rollback to savepoint s");
+      const outra = await ins("Outra P3");
+      await expectSqlError("23514", () => c.query("update public.areas set parent_id = $1 where id = $2", [outra, mae]));
+    });
+  });
+
+  it("notas de 1 a 10, por semana (segunda) ou mês (dia 1), uma por período", async () => {
+    await asUser(USER_A, async (c) => {
+      const a = ((await c.query("insert into public.areas (name) values ('Saúde P3') returning id")).rows[0] as { id: string }).id;
+      await c.query("insert into public.area_scores (area_id, period, period_start, score) values ($1, 'semana', '2026-12-07', 7), ($1, 'mes', '2026-12-01', 10)", [a]);
+      for (const bad of [
+        ["semana", "2026-12-08", 5],
+        ["mes", "2026-12-02", 5],
+        ["semana", "2026-12-14", 0],
+        ["semana", "2026-12-14", 11],
+      ] as const) {
+        await c.query("savepoint s");
+        await expectSqlError("23514", () => c.query("insert into public.area_scores (area_id, period, period_start, score) values ($1, $2, $3, $4)", [a, ...bad]));
+        await c.query("rollback to savepoint s");
+      }
+      await expectSqlError("23505", () => c.query("insert into public.area_scores (area_id, period, period_start, score) values ($1, 'semana', '2026-12-07', 3)", [a]));
+    });
+  });
+
+  it("outra conta não vê notas nem plano do mês", async () => {
+    await asUser(
+      USER_A,
+      async (c) => {
+        const a = ((await c.query("insert into public.areas (name) values ('Privada P3') returning id")).rows[0] as { id: string }).id;
+        await c.query("insert into public.area_scores (area_id, period, period_start, score) values ($1, 'mes', '2026-11-01', 6)", [a]);
+        await c.query("insert into public.month_plans (month_start, note) values ('2026-11-01', 'plano')");
+      },
+      { commit: true },
+    );
+    await asUser(USER_B, async (c) => {
+      expect((await c.query("select count(*)::int n from public.area_scores")).rows[0].n).toBe(0);
+      expect((await c.query("select count(*)::int n from public.month_plans")).rows[0].n).toBe(0);
+    });
+  });
+
+  it("mesclar_area passa tudo para o destino e arquiva a origem", async () => {
+    await asUser(USER_A, async (c) => {
+      const ins = async (name: string, parent: string | null = null) =>
+        ((await c.query("insert into public.areas (name, parent_id) values ($1, $2) returning id", [name, parent])).rows[0] as { id: string }).id;
+      const origem = await ins("Hobby M");
+      const sub = await ins("Sub M", origem);
+      const destino = await ins("Criatividade M");
+      await c.query("insert into public.tasks (title, area_id) values ('t1', $1), ('t2', $1)", [origem]);
+      await c.query("insert into public.projects (name, area_id) values ('Proj M', $1)", [origem]);
+      await c.query("insert into public.habits (title, area_id) values ('Hab M', $1)", [origem]);
+      await c.query("insert into public.week_plans (week_start, focus_area_ids) values ('2025-06-02', array[$1::uuid, $2::uuid])", [origem, destino]);
+      await c.query("insert into public.area_scores (area_id, period, period_start, score) values ($1, 'mes', '2026-10-01', 4), ($1, 'mes', '2026-09-01', 5), ($2, 'mes', '2026-09-01', 8)", [origem, destino]);
+
+      const n = (await c.query("select public.mesclar_area($1, $2) n", [origem, destino])).rows[0].n as number;
+      expect(n).toBe(4);
+      expect((await c.query("select count(*)::int n from public.tasks where area_id = $1", [destino])).rows[0].n).toBe(2);
+      expect((await c.query("select archived, parent_id from public.areas where id = $1", [origem])).rows[0]).toEqual({ archived: true, parent_id: null });
+      expect((await c.query("select parent_id from public.areas where id = $1", [sub])).rows[0].parent_id).toBe(destino);
+      expect((await c.query("select focus_area_ids from public.week_plans where week_start = '2025-06-02'")).rows[0].focus_area_ids).toEqual([destino]);
+      const scores = (await c.query("select area_id = $1 as no_destino, period_start::text, score from public.area_scores where area_id in ($1, $2) order by period_start, score desc", [destino, origem])).rows;
+      expect(scores).toEqual([
+        { no_destino: true, period_start: "2026-09-01", score: 8 },
+        { no_destino: false, period_start: "2026-09-01", score: 5 },
+        { no_destino: true, period_start: "2026-10-01", score: 4 },
+      ]);
+      await expectSqlError("23514", () => c.query("select public.mesclar_area($1, $1)", [destino]));
+    });
   });
 });

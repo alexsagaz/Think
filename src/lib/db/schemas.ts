@@ -3,9 +3,9 @@
  * volta do Supabase) e das entradas das Server Actions.
  */
 import { z } from "zod";
+import { isValidColor } from "@/lib/colors";
 import { endsAfterStart, isValidHHMM, parseHHMM } from "@/lib/scheduler/time";
 import {
-  AREA_COLORS,
   BLOCK_KINDS,
   ENERGY_LEVELS,
   ITEM_SOURCES,
@@ -96,6 +96,7 @@ export const recurringRowSchema = z
     notes: z.string().nullable(),
     active: z.boolean(),
     area_id: z.uuid().nullable().optional(),
+    preferred_time: z.string().nullable().optional(),
   })
   .transform(
     (r): RecurringActivity => ({
@@ -111,6 +112,7 @@ export const recurringRowSchema = z
       notes: r.notes,
       active: r.active,
       areaId: r.area_id ?? null,
+      preferredTime: r.preferred_time ? r.preferred_time.slice(0, 5) : null,
     }),
   );
 
@@ -208,19 +210,31 @@ export const projectRowSchema = z
     goal: z.string().nullable(),
     notes: z.string().nullable(),
     area_id: z.uuid().nullable(),
+    color: z.string().nullable().optional(),
   })
-  .transform((r) => ({ id: r.id, name: r.name, archived: r.archived, status: r.status, goal: r.goal, notes: r.notes, areaId: r.area_id }));
+  .transform((r) => ({
+    id: r.id,
+    name: r.name,
+    archived: r.archived,
+    status: r.status,
+    goal: r.goal,
+    notes: r.notes,
+    areaId: r.area_id,
+    /** Cor própria (decisão 79); sem cor, usa a da área. */
+    color: r.color && isValidColor(r.color) ? r.color : null,
+  }));
 
 export const areaRowSchema = z
   .object({
     id: z.uuid(),
     name: z.string(),
-    color: z.enum(AREA_COLORS),
+    color: z.string().refine(isValidColor),
     icon: z.string().nullable(),
     position: z.number().int(),
     archived: z.boolean(),
     hidden_in_stats: z.boolean(),
     legacy_theme: z.string().nullable(),
+    parent_id: z.uuid().nullable().optional(),
   })
   .transform(
     (r): Area => ({
@@ -232,6 +246,7 @@ export const areaRowSchema = z
       archived: r.archived,
       hiddenInStats: r.hidden_in_stats,
       legacyTheme: r.legacy_theme,
+      parentId: r.parent_id ?? null,
     }),
   );
 export type Project = z.output<typeof projectRowSchema>;
@@ -253,6 +268,10 @@ export const taskRowSchema = z
     status: z.enum(TASK_STATUSES),
     times_postponed: z.number().int(),
     queued_at: z.string(),
+    planned_for: isoDate.nullable().optional(),
+    planned_time: z.string().nullable().optional(),
+    plan_position: z.number().int().optional(),
+    completed_at: z.string().nullable().optional(),
     task_sessions: z.array(z.object({ minutes: z.number().int() })).optional(),
   })
   .transform(
@@ -273,6 +292,10 @@ export const taskRowSchema = z
       timesPostponed: r.times_postponed,
       queuedAt: r.queued_at,
       doneMin: (r.task_sessions ?? []).reduce((s, x) => s + x.minutes, 0),
+      plannedFor: r.planned_for ?? null,
+      plannedTime: r.planned_time ? r.planned_time.slice(0, 5) : null,
+      planPosition: r.plan_position ?? 0,
+      completedAt: r.completed_at ?? null,
     }),
   );
 
@@ -305,6 +328,7 @@ export const occurrenceRowSchema = z
     original_date: isoDate,
     planned_date: isoDate,
     status: z.enum(OCCURRENCE_STATUSES),
+    planned_time: z.string().nullable().optional(),
   })
   .transform(
     (r): Occurrence => ({
@@ -313,6 +337,7 @@ export const occurrenceRowSchema = z
       originalDate: r.original_date,
       plannedDate: r.planned_date,
       status: r.status,
+      plannedTime: r.planned_time ? r.planned_time.slice(0, 5) : null,
     }),
   );
 

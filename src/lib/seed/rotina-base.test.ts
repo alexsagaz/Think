@@ -69,6 +69,11 @@ describe("integridade da rotina-base", () => {
     for (let i = 1; i < bands.length; i++) expect(bands[i]!.start).toBe(bands[i - 1]!.end);
   });
 
+  it("energia 5 fica em 08:00–09:30 (decisão 58)", () => {
+    const top = ROTINA_BASE.preferences.energyCurve.filter((b) => b.level === 5);
+    expect(top).toEqual([{ start: "08:00", end: "09:30", level: 5 }]);
+  });
+
   it("gera o payload snake_case esperado pela função SQL", () => {
     const payload = toSeedPayload();
     expect(payload.profiles.map((p) => p.key)).toEqual(["standard", "thursday_exception", "weekend_light"]);

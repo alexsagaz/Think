@@ -24,9 +24,14 @@ export async function createClient(): Promise<SupabaseClient> {
   });
 }
 
-/** Usuária autenticada (verificada pelo Supabase) ou `null`. */
+/**
+ * Usuária autenticada ou `null`. Usa `getClaims()`: o token é verificado no
+ * próprio servidor com a chave pública (ES256) do projeto, que fica em cache,
+ * sem uma ida ao Supabase Auth a cada requisição (decisão 53).
+ */
 export async function getCurrentUser(client: SupabaseClient): Promise<{ id: string; email: string | null } | null> {
-  const { data, error } = await client.auth.getUser();
-  if (error || !data.user) return null;
-  return { id: data.user.id, email: data.user.email ?? null };
+  const { data, error } = await client.auth.getClaims();
+  const claims = data?.claims;
+  if (error || !claims?.sub) return null;
+  return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : null };
 }

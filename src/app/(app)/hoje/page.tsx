@@ -1,26 +1,47 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AutoRefresh } from "@/components/app/auto-refresh";
-import { DayRitual } from "@/components/day/day-ritual";
-import { DayTimeline } from "@/components/day/day-timeline";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getAppContext } from "@/lib/app-context";
-import { loadPendingPast, returnOverdueTasks } from "@/lib/db/day";
-import { loadPreferences, loadRoutine } from "@/lib/db/routine";
-import { listTasks } from "@/lib/db/tasks";
-import { listReminders } from "@/lib/db/capture";
+import { NowClock } from "@/components/day/now-cards";
 import { ReminderRow } from "@/components/lists/reminder-list";
-import { suggestTasks } from "@/lib/scheduler/fit";
-import { loadDayPlans } from "@/lib/day/load";
-import { toItemView } from "@/lib/day/views";
-import { formatLongDate, KIND_LABEL, WEEKDAY_LONG } from "@/lib/labels";
-import { currentAndNext, projectDay, type ProjectedBlock } from "@/lib/scheduler/projection";
-import { addDays, formatHHMM, nowInTimezone } from "@/lib/scheduler/time";
+import { AnchorsCard, type AnchorView } from "@/components/today/anchors-card";
+import { DayPlan, type PlanTaskView } from "@/components/today/day-plan";
+import { HabitsWeek, type HabitWeekView } from "@/components/today/habits-week";
+import { HouseToday } from "@/components/today/house-today";
+import { getAppContext } from "@/lib/app-context";
+import { listReminders } from "@/lib/db/capture";
+import { dailyMaintenance, loadOccurrences } from "@/lib/db/day";
+import { listHabits, loadAppointments, loadCapacitySettings, loadDayCapacity, loadHabitChecks, loadPlannedTasks } from "@/lib/db/flex";
+import { loadRecurring, loadRoutine } from "@/lib/db/routine";
+import { listProjects, listTasks } from "@/lib/db/tasks";
+import { formatLongDate, WEEKDAY_LONG } from "@/lib/labels";
+import { timed } from "@/lib/perf/timing";
+import { compareTasks } from "@/lib/scheduler/fit";
+import { houseDueToday } from "@/lib/scheduler/flex";
+import { projectDay } from "@/lib/scheduler/projection";
+import { addDays, isoWeekday, localPartsOf, nowInTimezone, weekDates } from "@/lib/scheduler/time";
+import type { Task } from "@/lib/scheduler/types";
 
 export const metadata: Metadata = { title: "Hoje" };
 
-function range(item: ProjectedBlock) {
-  return `${formatHHMM(item.block.start)}–${formatHHMM(item.block.end)}`;
+function greeting(minutes: number) {
+  if (minutes < 5 * 60) return "Boa noite";
+  if (minutes < 12 * 60) return "Bom dia";
+  if (minutes < 18 * 60) return "Boa tarde";
+  return "Boa noite";
+}
+
+function toPlanView(t: Task, projects: Map<string, string>): PlanTaskView {
+  return {
+    id: t.id,
+    title: t.title,
+    estimatedMin: t.estimatedMin,
+    doneMin: t.doneMin,
+    plannedTime: t.plannedTime,
+    plannedFor: t.plannedFor,
+    done: t.status === "concluida",
+    projectName: t.projectId ? (projects.get(t.projectId) ?? null) : null,
+    deadline: t.deadlineAt ? localPartsOf(t.deadlineAt).date : null,
+    priority: t.priority,
+  };
 }
 
 export default async function HojePage() {
@@ -28,105 +49,88 @@ export default async function HojePage() {
   if (ctx.status !== "ok") return null;
 
   const now = nowInTimezone(ctx.timezone);
-  await returnOverdueTasks(ctx.db, now.date);
-  const routine = await loadRoutine(ctx.db);
-  const day = projectDay(routine, now.date, ctx.timezone);
-  const { current, next } = currentAndNext(day, now.minutes);
-  const [[plan], pending, queue, prefs, reminders] = await Promise.all([
-    loadDayPlans(ctx.db, routine, [now.date], ctx.timezone, true),
-    loadPendingPast(ctx.db, now.date, addDays(now.date, -14), ctx.timezone),
-    listTasks(ctx.db, ["na_fila"]),
-    loadPreferences(ctx.db),
-    listReminders(ctx.db, { to: now.date, from: addDays(now.date, -30), onlyOpen: true }),
-  ]);
-  // Sugestões da fila para o próximo bloco produtivo ainda vago.
-  const nextOpen = plan?.blocks.find((b) => b.block.acceptsTasks && b.block.start >= now.minutes && b.specStatus === "vago");
-  const nextSuggestions = nextOpen
-    ? suggestTasks(
-        queue,
-        nextOpen.block,
-        prefs?.energyCurve ?? [],
-        nextOpen.children.map((c) => ({ start: c.start, end: c.end })),
-        3,
-      )
-    : [];
+  const today = now.date;
+  const week = weekDates(today);
+
+  // Uma rodada de consultas em paralelo (decisão 53). Só a fila espera a
+  // manutenção diária, porque ela pode devolver tarefas para a fila.
+  const [routine, appointments, settings, dayLevels, plan, queue, projects, habits, checks, activities, occurrences, reminders] = await timed("hoje", () =>
+    Promise.all([
+      loadRoutine(ctx.db),
+      loadAppointments(ctx.db, today, today, ctx.timezone),
+      loadCapacitySettings(ctx.db),
+      loadDayCapacity(ctx.db, today, today),
+      loadPlannedTasks(ctx.db, today, today),
+      dailyMaintenance(ctx.db, today).then(() => listTasks(ctx.db, ["na_fila", "agendada"])),
+      listProjects(ctx.db),
+      listHabits(ctx.db),
+      loadHabitChecks(ctx.db, week[0]!, week[6]!),
+      loadRecurring(ctx.db),
+      loadOccurrences(ctx.db, addDays(today, -7), today),
+      listReminders(ctx.db, { to: today, from: addDays(today, -30), onlyOpen: true }),
+    ]),
+  );
+
+  const projectName = new Map(projects.map((p) => [p.id, p.name]));
+  const anchors: AnchorView[] = [
+    ...projectDay(routine, today, ctx.timezone)
+      .items.filter((i) => i.block.kind === "ancora_fixa")
+      .map((i) => ({ id: i.block.id, title: i.block.title, start: i.block.start, end: i.block.end, kind: "trabalho" as const, deletable: false, notes: null })),
+    ...appointments.map((a) => ({ id: a.id, title: a.title, start: a.start, end: a.end, kind: "compromisso" as const, deletable: true, notes: a.notes })),
+  ].sort((a, b) => a.start - b.start);
+
+  const plannedIds = new Set(plan.planned.map((t) => t.id));
+  const queueViews = queue
+    .filter((t) => !plannedIds.has(t.id) && (t.plannedFor === null || t.plannedFor > today))
+    .sort(compareTasks)
+    .map((t) => toPlanView(t, projectName));
+
+  const habitViews: HabitWeekView[] = habits
+    .filter((h) => h.active)
+    .map((h) => ({ id: h.id, title: h.title, target: h.targetPerWeek, checked: [...(checks.get(h.id) ?? [])], time: h.preferredTime }));
+
+  const house = houseDueToday(activities, occurrences, today);
 
   return (
-    <div className="mx-auto grid max-w-3xl grid-cols-[minmax(0,1fr)] gap-5">
-      <AutoRefresh />
+    <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-5">
+      <AutoRefresh date={today} timezone={ctx.timezone} />
       <div>
-        <h1 className="text-3xl">Hoje</h1>
+        <h1 className="text-3xl sm:text-4xl">{greeting(now.minutes)}!</h1>
         <p className="text-sm text-muted-foreground">
-          {WEEKDAY_LONG[day.weekday]}, {formatLongDate(day.date)} · {day.profile?.name ?? "Sem perfil"} · agora{" "}
-          {formatHHMM(now.minutes)}
+          {WEEKDAY_LONG[isoWeekday(today)]}, {formatLongDate(today)} · <NowClock initial={now.minutes} />
         </p>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Card className="gap-2 py-4">
-          <CardHeader className="px-4">
-            <CardDescription>Agora</CardDescription>
-            <CardTitle className="text-lg">{current ? current.block.title : "Nenhum bloco"}</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 text-sm text-muted-foreground">
-            {current
-              ? `${range(current)} · termina às ${formatHHMM(current.block.end)}`
-              : next
-                ? `Tempo livre até ${formatHHMM(next.block.start)}.`
-                : "Sem mais blocos hoje."}
-          </CardContent>
-        </Card>
-        <Card className="gap-2 py-4">
-          <CardHeader className="px-4">
-            <CardDescription>Próximo</CardDescription>
-            <CardTitle className="text-lg">{next ? next.block.title : "—"}</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 text-sm text-muted-foreground">
-            {next ? `${range(next)} · ${KIND_LABEL[next.block.kind]}` : "Nada mais na grade de hoje."}
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-5">
+          <AnchorsCard anchors={anchors} initialNow={now.minutes} today={today} />
+          <DayPlan
+            date={today}
+            today={today}
+            level={dayLevels.get(today) ?? settings.defaultLevel}
+            settings={settings}
+            planned={plan.planned.map((t) => toPlanView(t, projectName))}
+            queue={queueViews}
+            overdue={plan.overdue.map((t) => toPlanView(t, projectName))}
+          />
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-5">
+          <HabitsWeek habits={habitViews} week={week} today={today} />
+          <HouseToday items={house} defaults={Object.fromEntries(activities.map((a) => [a.id, a.preferredTime]))} />
+          {reminders.length > 0 && (
+            <section aria-labelledby="lembretes" className="grid grid-cols-[minmax(0,1fr)] gap-2 rounded-3xl bg-[#FFE7A3] p-4 sm:p-5">
+              <h2 id="lembretes" className="text-xl">
+                Lembretes
+              </h2>
+              <ul className="grid grid-cols-[minmax(0,1fr)] rounded-2xl bg-card/70 px-3">
+                {reminders.map((r) => (
+                  <ReminderRow key={r.id} r={r} today={today} />
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
       </div>
-
-      {plan && (
-        <DayRitual
-          plan={plan}
-          reminders={reminders.filter((r) => r.remindOn === now.date).length}
-          vagos={plan.blocks.filter((b) => b.specStatus === "vago" && b.block.end > now.minutes).length}
-        />
-      )}
-
-      {reminders.length > 0 && (
-        <section aria-labelledby="lembretes" className="grid grid-cols-[minmax(0,1fr)] gap-1">
-          <h2 id="lembretes" className="text-lg">Lembretes</h2>
-          <ul className="grid grid-cols-[minmax(0,1fr)] rounded-lg border bg-card px-3 sm:px-4">
-            {reminders.map((r) => (
-              <ReminderRow key={r.id} r={r} today={now.date} />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {nextOpen && nextSuggestions.length > 0 && (
-        <section className="rounded-lg border bg-card p-3 text-sm" aria-labelledby="sugestoes">
-          <h2 id="sugestoes" className="font-medium">
-            Da fila para “{nextOpen.block.title}” ({formatHHMM(nextOpen.block.start)})
-          </h2>
-          <ul className="mt-1 list-disc pl-5 text-muted-foreground">
-            {nextSuggestions.map((t) => (
-              <li key={t.id}>{t.title}</li>
-            ))}
-          </ul>
-          <p className="mt-1 text-xs text-muted-foreground">Toque no bloco abaixo para encaixar.</p>
-        </section>
-      )}
-
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-medium">Seu dia</h2>
-        <Link href={`/calendario?modo=dia&data=${day.date}`} className="text-sm underline underline-offset-4">
-          Abrir no calendário
-        </Link>
-      </div>
-      {plan && <DayTimeline plan={plan} nowMinutes={now.minutes} isToday pendingPast={pending.map(toItemView)} />}
     </div>
   );
 }

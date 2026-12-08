@@ -1,35 +1,43 @@
 import type { Metadata } from "next";
 import { RoutineEditor } from "@/components/routines/routine-editor";
+import { CapacitySettingsForm, HabitsManager, HouseManager } from "@/components/routines/flex-config";
 import { WeekdayAssignment } from "@/components/routines/weekday-assignment";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { getAppContext } from "@/lib/app-context";
 import { AreasManager } from "@/components/areas/areas-manager";
 import { toAreaView, toBlockView, toProfileView } from "@/lib/calendar/views";
-import { loadPreferences, loadRecurring, loadRoutine } from "@/lib/db/routine";
-import { ENERGY_LABEL, formatWeekdayList, KIND_LABEL, WEEKDAY_SHORT } from "@/lib/labels";
+import { listHabits, loadCapacitySettings } from "@/lib/db/flex";
+import { casaAreaId, loadPreferences, loadRecurring, loadRoutine } from "@/lib/db/routine";
+import { ENERGY_LABEL, formatWeekdayList, WEEKDAY_SHORT } from "@/lib/labels";
+import { timed } from "@/lib/perf/timing";
 import { findRoutineConflicts, weekdayAssignmentIssues } from "@/lib/scheduler/routine";
 import { formatHHMM } from "@/lib/scheduler/time";
 
-export const metadata: Metadata = { title: "Rotinas" };
+export const metadata: Metadata = { title: "Rotina" };
 
 export default async function RotinasPage() {
   const ctx = await getAppContext();
   if (ctx.status !== "ok") return null;
 
-  const [routine, recurring, preferences] = await Promise.all([
-    loadRoutine(ctx.db),
-    loadRecurring(ctx.db),
-    loadPreferences(ctx.db),
-  ]);
+  const [routine, recurring, preferences, settings, habits] = await timed("rotinas", () =>
+    Promise.all([loadRoutine(ctx.db), loadRecurring(ctx.db), loadPreferences(ctx.db), loadCapacitySettings(ctx.db), listHabits(ctx.db)]),
+  );
   const conflicts = findRoutineConflicts(routine);
   const issues = weekdayAssignmentIssues(routine.profiles);
   const titleOf = (id: string) => routine.blocks.find((b) => b.id === id)?.title ?? "?";
+  const areas = (routine.areas ?? []).filter((a) => !a.archived).map(toAreaView);
+  // Perfis em uso (com dias) mostram as âncoras; os antigos, sem dias, ficam guardados mais abaixo (decisão 70).
+  const inUse = routine.profiles.filter((p) => p.weekdays.length > 0);
+  const old = routine.profiles.filter((p) => p.weekdays.length === 0);
+  const blocksOf = (ids: Set<string>) => routine.blocks.filter((b) => ids.has(b.profileId)).map((b) => toBlockView(b, routine));
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-8">
+    <div className="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-8">
       <div>
-        <h1 className="text-3xl">Rotinas e blocos</h1>
-        <p className="text-sm text-muted-foreground">Modelo semanal: perfis, dias de cada perfil e blocos.</p>
+        <h1 className="text-3xl">Rotina</h1>
+        <p className="text-sm text-muted-foreground">
+          Sem horários fixos além das âncoras. O dia se organiza por capacidade, hábitos com meta semanal e casa quando vence.
+        </p>
       </div>
 
       {(conflicts.length > 0 || issues.missing.length > 0) && (
@@ -49,102 +57,83 @@ export default async function RotinasPage() {
         </Alert>
       )}
 
-      <section aria-labelledby="dias" className="grid gap-3">
-        <h2 id="dias" className="font-medium">
-          Perfil de cada dia
-        </h2>
-        <WeekdayAssignment profiles={routine.profiles.map(toProfileView)} />
+      <section aria-labelledby="capacidade" className="grid grid-cols-[minmax(0,1fr)] gap-3">
+        <div>
+          <h2 id="capacidade" className="text-xl">Capacidade</h2>
+          <p className="text-sm text-muted-foreground">Quanto de tarefa cabe num dia leve, normal ou cheio.</p>
+        </div>
+        <CapacitySettingsForm settings={settings} />
       </section>
 
-      <section aria-labelledby="blocos" className="grid gap-3">
-        <h2 id="blocos" className="font-medium">
-          Blocos por perfil
-        </h2>
-        <RoutineEditor
-          profiles={routine.profiles.map(toProfileView)}
-          blocks={routine.blocks.map((b) => toBlockView(b, routine))}
-          areas={(routine.areas ?? []).filter((a) => !a.archived).map(toAreaView)}
-        />
+      <section id="habitos" aria-labelledby="habitos-t" className="grid grid-cols-[minmax(0,1fr)] scroll-mt-20 gap-3">
+        <div>
+          <h2 id="habitos-t" className="text-xl">Hábitos</h2>
+          <p className="text-sm text-muted-foreground">Metas da semana, sem horário. Marque no Hoje em qualquer dia.</p>
+        </div>
+        <HabitsManager habits={habits} areas={areas} />
+      </section>
+
+      <section aria-labelledby="ancoras" className="grid grid-cols-[minmax(0,1fr)] gap-3">
+        <div>
+          <h2 id="ancoras" className="text-xl">Âncoras fixas</h2>
+          <p className="text-sm text-muted-foreground">
+            Só o que tem hora marcada toda semana (hoje, o trabalho). Compromissos de um dia só você cria no Hoje.
+          </p>
+        </div>
+        <RoutineEditor profiles={inUse.map(toProfileView)} blocks={blocksOf(new Set(inUse.map((p) => p.id)))} areas={areas} />
+      </section>
+
+      <section aria-labelledby="casa-cfg" className="grid grid-cols-[minmax(0,1fr)] gap-3">
+        <div>
+          <h2 id="casa-cfg" className="text-xl">Casa e cuidados</h2>
+          <p className="text-sm text-muted-foreground">Cada item aparece no Hoje nos dias marcados, no horário de costume se tiver um. Atrasou? Aparece uma vez só, sem acumular.</p>
+        </div>
+        <HouseManager activities={recurring} areas={areas} defaultAreaId={casaAreaId(routine.areas ?? [])} />
       </section>
 
       <section aria-labelledby="areas" className="grid grid-cols-[minmax(0,1fr)] gap-3">
         <div>
           <h2 id="areas" className="text-xl">Áreas da vida</h2>
-          <p className="text-sm text-muted-foreground">Etiquetas para organizar blocos, tarefas, projetos e ideias.</p>
+          <p className="text-sm text-muted-foreground">Etiquetas para organizar tarefas, projetos, hábitos e ideias.</p>
         </div>
         <AreasManager areas={routine.areas ?? []} />
       </section>
 
-      <section aria-labelledby="recorrencias" className="grid gap-3">
-        <div>
-          <h2 id="recorrencias" className="font-medium">
-            Atividades recorrentes
-          </h2>
+      <details className="rounded-3xl bg-soft p-4">
+        <summary className="cursor-pointer font-semibold">Rotina antiga em blocos (desativada)</summary>
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-6">
           <p className="text-sm text-muted-foreground">
-            Somente leitura nesta fase. A geração das ocorrências na agenda e a edição chegam na Fase 2.
+            Os blocos de antes continuam guardados, desligados, e os perfis antigos ficaram sem dias. Para voltar, atribua os dias a um perfil antigo e
+            reative os blocos.
           </p>
+          <section aria-labelledby="dias" className="grid gap-3">
+            <h3 id="dias" className="font-semibold">Perfil de cada dia</h3>
+            <WeekdayAssignment profiles={routine.profiles.map(toProfileView)} />
+          </section>
+          {old.length > 0 && (
+            <section aria-labelledby="blocos-antigos" className="grid gap-3">
+              <h3 id="blocos-antigos" className="font-semibold">Blocos dos perfis antigos</h3>
+              <RoutineEditor profiles={old.map(toProfileView)} blocks={blocksOf(new Set(old.map((p) => p.id)))} areas={areas} />
+            </section>
+          )}
+          {preferences && (
+            <section aria-labelledby="energia" className="grid gap-3">
+              <h3 id="energia" className="font-semibold">Curva de energia</h3>
+              <p className="text-sm text-muted-foreground">Usada pelo encaixe em blocos (modelo antigo).</p>
+              <ol className="flex flex-wrap gap-2 text-sm">
+                {preferences.energyCurve.map((band) => (
+                  <li key={band.start} className="rounded-xl bg-card px-2.5 py-1.5">
+                    <span className="tabular-nums">
+                      {formatHHMM(band.start)}–{formatHHMM(band.end)}
+                    </span>{" "}
+                    · {ENERGY_LABEL[band.level]}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
         </div>
-        <div className="overflow-x-auto rounded-lg border bg-card">
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground">
-              <tr className="border-b">
-                <th className="px-3 py-2 font-medium">Atividade</th>
-                <th className="px-3 py-2 font-medium">Dias preferidos</th>
-                <th className="px-3 py-2 font-medium">Duração</th>
-                <th className="px-3 py-2 font-medium">Energia</th>
-                <th className="px-3 py-2 font-medium">Tipo</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {recurring.map((r) => (
-                <tr key={r.id}>
-                  <td className="px-3 py-2">
-                    <div className="font-medium">{r.title}</div>
-                    {r.notes && <div className="text-xs text-muted-foreground">{r.notes}</div>}
-                  </td>
-                  <td className="px-3 py-2 whitespace-nowrap">
-                    {r.weekdays.length ? formatWeekdayList(r.weekdays) : "—"}
-                    {r.targetIntervalDays ? ` · a cada ~${r.targetIntervalDays} dias` : ""}
-                  </td>
-                  <td className="px-3 py-2 whitespace-nowrap">{r.durationMin} min</td>
-                  <td className="px-3 py-2 whitespace-nowrap">{r.energyLevel ? ENERGY_LABEL[r.energyLevel] : "—"}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">{KIND_LABEL[r.kind]}</td>
-                </tr>
-              ))}
-              {recurring.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-3 py-4 text-muted-foreground">
-                    Nenhuma atividade recorrente.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {preferences && (
-        <section aria-labelledby="energia" className="grid gap-3">
-          <div>
-            <h2 id="energia" className="font-medium">
-              Curva de energia
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Energia disponível por horário, usada pelo motor de planejamento (Fase 2). A edição chega junto com o motor.
-            </p>
-          </div>
-          <ol className="flex flex-wrap gap-2 text-sm">
-            {preferences.energyCurve.map((band) => (
-              <li key={band.start} className="rounded-md border bg-card px-2.5 py-1.5">
-                <span className="tabular-nums">
-                  {formatHHMM(band.start)}–{formatHHMM(band.end)}
-                </span>{" "}
-                · {ENERGY_LABEL[band.level]}
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
+      </details>
     </div>
   );
 }

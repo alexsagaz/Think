@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { updateProjectAction } from "@/app/(app)/capture-actions";
 import { saveTaskAction, setTaskStatusAction } from "@/app/(app)/task-actions";
 import { AreaSelect } from "@/components/areas/area-ui";
+import { ColorPicker } from "@/components/areas/color-picker";
 import type { AreaView } from "@/components/calendar/types";
 import type { TaskView } from "@/components/day/types";
 import { AllocateDialog } from "@/components/tasks/allocate-dialog";
@@ -21,7 +22,14 @@ import { formatMinutes } from "@/lib/labels";
 const STATUS = { ideia: "Ideia", ativo: "Ativo", pausado: "Pausado", concluido: "Concluído" } as const;
 
 export function ProjectDetail({ project, steps, areas, today }: { project: Project; steps: TaskView[]; areas: AreaView[]; today: string }) {
-  const [form, setForm] = useState({ name: project.name, areaId: project.areaId, status: project.status, goal: project.goal ?? "", notes: project.notes ?? "" });
+  const [form, setForm] = useState({
+    name: project.name,
+    areaId: project.areaId,
+    status: project.status,
+    goal: project.goal ?? "",
+    notes: project.notes ?? "",
+    color: project.color as string | null,
+  });
   const [newStep, setNewStep] = useState("");
   const [allocating, setAllocating] = useState<TaskView | null>(null);
   const [pending, start] = useTransition();
@@ -52,7 +60,11 @@ export function ProjectDetail({ project, steps, areas, today }: { project: Proje
           <Label htmlFor="p-nome">Nome</Label>
           <Input id="p-nome" className="font-serif text-lg" maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-1.5">
+            <Label>Cor</Label>
+            <ColorPicker value={form.color} onChange={(c) => setForm({ ...form, color: c })} allowNone noneLabel="Cor da área" />
+          </div>
           <div className="grid gap-1.5">
             <Label>Área</Label>
             <AreaSelect areas={areas} value={form.areaId} onChange={(v) => setForm({ ...form, areaId: v })} />
@@ -93,7 +105,7 @@ export function ProjectDetail({ project, steps, areas, today }: { project: Proje
               {s.status === "agendada" && <span className="text-xs italic text-muted-foreground">encaixado</span>}
               {s.estimatedMin ? <span className="text-xs text-muted-foreground">{formatMinutes(s.estimatedMin)}</span> : null}
               {s.status === "na_fila" && (
-                <Button size="icon-xs" variant="ghost" title="Encaixar num bloco" aria-label={`Encaixar ${s.title}`} onClick={() => setAllocating(s)}>
+                <Button size="icon-xs" variant="ghost" title="Planejar para um dia" aria-label={`Planejar ${s.title}`} onClick={() => setAllocating(s)}>
                   <CalendarPlus />
                 </Button>
               )}
@@ -112,7 +124,7 @@ export function ProjectDetail({ project, steps, areas, today }: { project: Proje
           <Button type="submit" variant="outline" disabled={pending || !newStep.trim()}>Adicionar</Button>
         </form>
       </section>
-      <AllocateDialog task={allocating} today={today} onClose={() => setAllocating(null)} />
+      <AllocateDialog key={allocating?.id ?? "none"} task={allocating} today={today} onClose={() => setAllocating(null)} />
     </div>
   );
 }

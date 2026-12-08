@@ -1,14 +1,14 @@
 "use client";
 
-import { AREA_CLASSES } from "@/components/calendar/block-style";
 import type { AreaView } from "@/components/calendar/types";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { ColorDot } from "./color-picker";
 
 /** Ponto discreto com a cor da área. */
 export function AreaDot({ area, className }: { area: AreaView | null | undefined; className?: string }) {
   if (!area) return null;
-  return <span className={cn("inline-block size-2 shrink-0 rounded-full", AREA_CLASSES[area.color].dot, className)} title={area.name} aria-hidden />;
+  return <ColorDot color={area.color} className={cn("size-2", className)} title={area.name} />;
 }
 
 /** Nome da área com o ponto. */

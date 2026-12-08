@@ -25,7 +25,19 @@ function parseRows<T>(schema: z.ZodType<T>, rows: unknown, action: string): T[] 
   return parsed.data;
 }
 
+/**
+ * Rotina completa (perfis, blocos e áreas). Se ainda não houver nenhum perfil,
+ * grava a rotina-base e carrega de novo: a garantia que antes rodava em toda
+ * requisição só custa uma ida extra ao banco no primeiro acesso (decisão 53).
+ */
 export async function loadRoutine(db: SupabaseClient): Promise<Routine> {
+  const routine = await fetchRoutine(db);
+  if (routine.profiles.length > 0) return routine;
+  await ensureRotinaBase(db);
+  return fetchRoutine(db);
+}
+
+async function fetchRoutine(db: SupabaseClient): Promise<Routine> {
   const [profiles, blocks, areas] = await Promise.all([
     db.from("routine_profiles").select("id, key, name, weekdays").order("created_at"),
     db.from("routine_blocks").select(BLOCK_COLUMNS).order("start_time"),
@@ -43,7 +55,7 @@ export async function loadRoutine(db: SupabaseClient): Promise<Routine> {
 export async function loadAreas(db: SupabaseClient): Promise<Area[]> {
   const { data, error } = await db
     .from("areas")
-    .select("id, name, color, icon, position, archived, hidden_in_stats, legacy_theme")
+    .select("id, name, color, icon, position, archived, hidden_in_stats, legacy_theme, parent_id")
     .order("position")
     .order("name");
   if (error) throw toDbError("Carregar áreas", error);
@@ -59,7 +71,7 @@ export async function loadRecurring(db: SupabaseClient): Promise<RecurringActivi
   const { data, error } = await db
     .from("recurring_activities")
     .select(
-      "id, title, theme, kind, weekdays, times_per_week, target_interval_days, duration_min, energy_level, notes, active, area_id",
+      "id, title, theme, kind, weekdays, times_per_week, target_interval_days, duration_min, energy_level, notes, active, area_id, preferred_time",
     )
     .order("created_at");
   if (error) throw toDbError("Carregar recorrências", error);

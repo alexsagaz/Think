@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { runAction } from "@/lib/actions/run";
 import { taskInputSchema, type TaskInput } from "@/lib/db/schemas";
-import { deleteTask, saveTask, setTaskStatus } from "@/lib/db/tasks";
+import { deleteTask, saveTask, setTaskStatus, setTaskProject } from "@/lib/db/tasks";
 import type { ActionResult } from "./action-types";
 
 export async function saveTaskAction(input: TaskInput): Promise<ActionResult> {
@@ -37,5 +37,14 @@ export async function deleteTaskAction(input: { taskId: string }): Promise<Actio
   return runAction(async ({ db }) => {
     await deleteTask(db, parsed.data.taskId);
     return { ok: true, message: "Tarefa excluída." };
+  });
+}
+
+export async function setTaskProjectAction(input: { taskId: string; projectId: string | null }): Promise<ActionResult> {
+  const parsed = idSchema.extend({ projectId: z.uuid().nullable() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Pedido inválido." };
+  return runAction(async ({ db }) => {
+    await setTaskProject(db, parsed.data.taskId, parsed.data.projectId);
+    return { ok: true, message: parsed.data.projectId ? "Tarefa movida para o projeto." : "Tarefa tirada do projeto." };
   });
 }
