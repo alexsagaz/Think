@@ -181,13 +181,14 @@
   - **"Completar com IA"** no formulário de tarefa: sugere área, projeto, duração, prioridade, energia e prazo, com o motivo e "Desfazer". Só preenche o formulário;
   - **"Organizar com IA"** na captura: separa o texto (digitado ou ditado) em tarefa, compromisso, lembrete, compra ou nota e pergunta o que falta em cada um. Você responde, revisa e salva; nada é salvo sem você;
   - vai para a IA só o texto, a data de hoje e os nomes das áreas e projetos;
-  - testes: tsc ok, 168 unitários, 56 de banco e build ok. Sem migration.
+  - teste real com a chave: modelo confirmado; o schema da captura foi simplificado depois de o Gemini recusá-lo; o 503 de "alta demanda" do Google é frequente, então o app tenta de novo uma vez e avisa com clareza;
+  - testes: tsc ok, 171 unitários, 56 de banco e build ok. Sem migration.
 - **Fila nova (decisão 78):** 1a horários, cuidados e voz ✅ → 1b humor, cores e mover para projeto ✅ → 2 agenda ✅ → 3 roda da vida ✅ → 5 IA ✅ (falta a chave). O 4 (roteiro) saiu (decisão 79).
 - A fila combinada na decisão 72 terminou. Próximo passo: a usuária usar e dizer o que falta. Depois, a Fase 3 (segundo cérebro).
 
 **Pendências reais**
 - ~~Token de gerenciamento do Supabase~~: renovado pela usuária em 04/12.
-- **`GEMINI_API_KEY` na Vercel** (Settings → Environment Variables) e novo deploy. Sem ela, os botões de IA avisam que a IA não está configurada. O nome do modelo ainda precisa ser confirmado numa chamada real.
+- **`GEMINI_API_KEY` na Vercel** (Settings → Environment Variables) e novo deploy. Sem ela, os botões de IA avisam que a IA não está configurada. O modelo já foi confirmado; o primeiro uso confirma o cabeçalho da chave.
 
 ## Próximas fases
 - **2** — planejamento e execução.

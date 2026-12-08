@@ -312,7 +312,13 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
     - **o que vai para a IA**: só o que a ação precisa. Para completar uma tarefa: título, notas da tarefa e os nomes das áreas e projetos. Para organizar a captura: o texto ditado ou escrito, a data de hoje e os nomes das áreas e projetos. Humor, diário, notas e avaliações **não** são enviados;
     - **completar tarefa**: botão "Completar com IA" no formulário. A sugestão (área, projeto, duração, prioridade, energia e prazo, se o texto falar) só preenche o formulário; nada é salvo sem a usuária apertar Salvar;
     - **organizar captura**: botão "Organizar com IA" na captura. A IA separa o texto em tarefas, compromissos, lembretes, compras e notas, e escreve uma pergunta para cada dado que faltar (ex.: "Que horas é o dentista?"). A usuária responde no próprio campo (digitando ou ditando), ajusta, desmarca o que não quiser e salva. Sem segunda chamada à IA;
-    - toda resposta da IA passa por validação (`zod`); ids de área e projeto que não existem são descartados.
+    - toda resposta da IA passa por validação (`zod`); ids de área e projeto que não existem são descartados;
+    - **teste real (08/12, com a chave da usuária, pelo endpoint compatível com OpenAI):**
+      - o modelo `gemini-3.5-flash-lite` existe e respondeu nos dois recursos;
+      - o schema da captura com limites de tamanho foi recusado ("too many states"). Por isso os limites ficam só no zod e o schema enviado leva apenas tipos, campos e listas de opções;
+      - sem schema, o modelo às vezes devolve uma lista solta, que agora é aceita;
+      - o Google respondeu 503 ("alta demanda") com frequência, e uma chamada levou 139 s. Então: uma nova tentativa automática no 503/500, limite de 25 s, e as mensagens "sobrecarregada, tente de novo em um minuto ou preencha à mão";
+      - o cabeçalho `x-goog-api-key` do endpoint nativo (o que o app usa) é o documentado, mas não deu para testar daqui. O primeiro uso em produção confirma; se falhar, o app mostra "chave recusada".
 
 ## Lacunas abertas
 

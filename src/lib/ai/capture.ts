@@ -38,7 +38,7 @@ export interface CaptureItem {
 export const MAX_CAPTURE_ITEMS = 15;
 
 const SYSTEM = `Você organiza o que a usuária ditou ou escreveu num app pessoal de rotina, em português do Brasil.
-Separe o texto em itens. Responda só com o JSON pedido.
+Separe o texto em itens. Responda só com o JSON pedido, no formato {"items": [ ... ]}.
 Tipos:
 - tarefa: algo para fazer (pode ter dia, duração, área e projeto);
 - compromisso: tem dia e horário marcados com outra pessoa ou lugar (consulta, reunião, aula);
@@ -125,6 +125,7 @@ export function sanitizeItem(raw: RawItem): CaptureItem {
 
 export async function organizeCapture(provider: AiProvider, ctx: AiContext, text: string): Promise<CaptureItem[]> {
   const user = `${contextText(ctx)}\n\nTexto da usuária:\n"""${text.trim().slice(0, 4000)}"""`;
-  const raw = await askJson(provider, SYSTEM, user, schemaFor(ctx));
+  // Sem schema (quando o Gemini recusa), o modelo às vezes devolve a lista solta.
+  const raw = await askJson(provider, SYSTEM, user, schemaFor(ctx), (r) => (Array.isArray(r) ? { items: r } : r));
   return raw.items.map(sanitizeItem).filter((i) => i.title.length > 0);
 }

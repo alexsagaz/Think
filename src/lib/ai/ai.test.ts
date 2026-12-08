@@ -26,7 +26,9 @@ describe("provider", () => {
     const s = toProviderSchema(z.object({ d: z.string().regex(/^\d+$/), n: z.number().int().min(1).nullable() }));
     expect(s).not.toHaveProperty("$schema");
     expect(JSON.stringify(s)).not.toContain("pattern");
-    expect(JSON.stringify(s)).toContain('"minimum":1');
+    // Limites ficam só no zod: o Gemini recusa schemas com eles ("too many states").
+    expect(JSON.stringify(s)).not.toContain("minimum");
+    expect(JSON.stringify(toProviderSchema(z.object({ l: z.array(z.string().max(9)).max(15) })))).not.toMatch(/maxItems|maxLength/);
   });
 
   it("askJson recusa formato inesperado", async () => {
@@ -71,11 +73,29 @@ describe("gemini (fetch falso)", () => {
 
   it("erros viram mensagens claras", async () => {
     const withStatus = (status: number, text = "x") =>
-      createGeminiProvider({ apiKey: "k", fetch: (async () => geminiResponse(text, status)) as unknown as typeof fetch });
+      createGeminiProvider({ apiKey: "k", retryDelayMs: 0, fetch: (async () => geminiResponse(text, status)) as unknown as typeof fetch });
     await expect(withStatus(429).generateJson({ system: "", user: "", schema: {} })).rejects.toMatchObject({ kind: "cota" });
     await expect(withStatus(403).generateJson({ system: "", user: "", schema: {} })).rejects.toMatchObject({ kind: "chave" });
     await expect(withStatus(400, "API key not valid").generateJson({ system: "", user: "", schema: {} })).rejects.toMatchObject({ kind: "chave" });
-    await expect(withStatus(500).generateJson({ system: "", user: "", schema: {} })).rejects.toMatchObject({ kind: "rede" });
+    await expect(withStatus(503).generateJson({ system: "", user: "", schema: {} })).rejects.toMatchObject({ kind: "ocupada" });
+    await expect(withStatus(404).generateJson({ system: "", user: "", schema: {} })).rejects.toMatchObject({ kind: "rede" });
+  });
+
+  it("tempo esgotado vira 'sobrecarregada'; falha de rede vira 'rede'", async () => {
+    const throwing = (err: Error) => createGeminiProvider({ apiKey: "k", fetch: (async () => { throw err; }) as unknown as typeof fetch });
+    await expect(throwing(new DOMException("t", "TimeoutError")).generateJson({ system: "", user: "", schema: {} })).rejects.toMatchObject({ kind: "ocupada" });
+    await expect(throwing(new TypeError("fetch failed")).generateJson({ system: "", user: "", schema: {} })).rejects.toMatchObject({ kind: "rede" });
+  });
+
+  it("Google sobrecarregado (503): tenta de novo uma vez", async () => {
+    let n = 0;
+    const p = createGeminiProvider({
+      apiKey: "k",
+      retryDelayMs: 0,
+      fetch: (async () => (++n === 1 ? geminiResponse("high demand", 503) : geminiResponse({ ok: 2 }))) as unknown as typeof fetch,
+    });
+    expect(await p.generateJson({ system: "", user: "", schema: {} })).toEqual({ ok: 2 });
+    expect(n).toBe(2);
   });
 });
 
@@ -136,6 +156,11 @@ describe("organizar captura", () => {
     expect(items[0]!.questions).toEqual({ start: "Que horas é o dentista?" });
     expect(items[1]).toMatchObject({ kind: "compra", date: null, areaId: null });
     expect(items[2]).toMatchObject({ estimatedMin: 35, projectId: PROJ, questions: {} });
+  });
+
+  it("lista solta (resposta sem schema) também é aceita", async () => {
+    const items = await organizeCapture(fixed([raw({ kind: "compra", title: "Leite" })]), ctx, "comprar leite");
+    expect(items).toEqual([expect.objectContaining({ kind: "compra", title: "Leite" })]);
   });
 
   it("compromisso sem dia e hora ganha perguntas padrão; hora inválida vira null", () => {

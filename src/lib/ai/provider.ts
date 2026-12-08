@@ -19,7 +19,7 @@ export interface AiProvider {
   generateJson(req: JsonRequest): Promise<unknown>;
 }
 
-export type AiErrorKind = "nao_configurada" | "cota" | "chave" | "rede" | "resposta";
+export type AiErrorKind = "nao_configurada" | "cota" | "ocupada" | "chave" | "rede" | "resposta";
 
 /** Erro da IA com mensagem pronta para a interface (pt-BR). */
 export class AiError extends Error {
@@ -36,12 +36,15 @@ export class AiError extends Error {
 export const AI_MESSAGES: Record<AiErrorKind, string> = {
   nao_configurada: "A IA ainda não está configurada (falta a chave do Gemini no servidor).",
   cota: "A cota da IA acabou por agora. Tente mais tarde ou preencha à mão.",
+  ocupada: "A IA do Google está sobrecarregada agora. Tente de novo em um minuto ou preencha à mão.",
   chave: "A chave da IA foi recusada. Confira a GEMINI_API_KEY no servidor.",
   rede: "Não consegui falar com a IA agora. Tente de novo em instantes.",
   resposta: "A IA respondeu num formato inesperado. Tente de novo ou preencha à mão.",
 };
 
-const ALLOWED_KEYS = new Set(["type", "properties", "required", "items", "enum", "anyOf", "minimum", "maximum", "minItems", "maxItems", "description", "additionalProperties", "maxLength"]);
+// Limites (tamanho, mínimo, máximo) ficam só no zod: no schema enviado eles deixam o Gemini recusar
+// com "too many states" (teste real de 08/12).
+const ALLOWED_KEYS = new Set(["type", "properties", "required", "items", "enum", "anyOf", "description", "additionalProperties"]);
 
 /** Converte um schema zod em JSON Schema só com as palavras que a API aceita. */
 export function toProviderSchema(schema: z.ZodType): Record<string, unknown> {
@@ -59,9 +62,16 @@ export function toProviderSchema(schema: z.ZodType): Record<string, unknown> {
 }
 
 /** Pede JSON ao provedor e valida com o schema; erro de formato vira `AiError("resposta")`. */
-export async function askJson<T extends z.ZodType>(provider: AiProvider, system: string, user: string, schema: T): Promise<z.output<T>> {
+export async function askJson<T extends z.ZodType>(
+  provider: AiProvider,
+  system: string,
+  user: string,
+  schema: T,
+  /** Ajuste antes da validação (ex.: lista solta vira `{ items }`). */
+  normalize: (raw: unknown) => unknown = (raw) => raw,
+): Promise<z.output<T>> {
   const raw = await provider.generateJson({ system, user, schema: toProviderSchema(schema) });
-  const parsed = schema.safeParse(raw);
+  const parsed = schema.safeParse(normalize(raw));
   if (!parsed.success) throw new AiError("resposta", AI_MESSAGES.resposta, parsed.error);
   return parsed.data;
 }
