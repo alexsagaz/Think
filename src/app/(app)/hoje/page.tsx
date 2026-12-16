@@ -4,7 +4,9 @@ import { NowClock } from "@/components/day/now-cards";
 import { ReminderRow } from "@/components/lists/reminder-list";
 import { AnchorsCard, type AnchorView } from "@/components/today/anchors-card";
 import { DayPlan, type PlanTaskView } from "@/components/today/day-plan";
+import { dueFollowUps, isPullable, pausedText, stepsLabel, stepsProgress } from "@/lib/scheduler/follow-up";
 import { HabitsWeek, type HabitWeekView } from "@/components/today/habits-week";
+import { FollowUpsToday } from "@/components/today/follow-ups-today";
 import { HouseToday } from "@/components/today/house-today";
 import { getAppContext } from "@/lib/app-context";
 import { listReminders } from "@/lib/db/capture";
@@ -41,6 +43,8 @@ function toPlanView(t: Task, projects: Map<string, string>): PlanTaskView {
     projectName: t.projectId ? (projects.get(t.projectId) ?? null) : null,
     deadline: t.deadlineAt ? localPartsOf(t.deadlineAt).date : null,
     priority: t.priority,
+    paused: pausedText(t),
+    stepsText: stepsLabel(stepsProgress(t.steps)) || undefined,
   };
 }
 
@@ -81,7 +85,7 @@ export default async function HojePage() {
 
   const plannedIds = new Set(plan.planned.map((t) => t.id));
   const queueViews = queue
-    .filter((t) => !plannedIds.has(t.id) && (t.plannedFor === null || t.plannedFor > today))
+    .filter((t) => !plannedIds.has(t.id) && (t.plannedFor === null || t.plannedFor > today) && isPullable(t))
     .sort(compareTasks)
     .map((t) => toPlanView(t, projectName));
 
@@ -90,6 +94,8 @@ export default async function HojePage() {
     .map((h) => ({ id: h.id, title: h.title, target: h.targetPerWeek, checked: [...(checks.get(h.id) ?? [])], time: h.preferredTime }));
 
   const house = houseDueToday(activities, occurrences, today);
+  // Cobranças (decisão 83): a fila já traz as tarefas abertas, aguardando incluídas.
+  const followUps = dueFollowUps(queue, today);
 
   return (
     <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] gap-5">
@@ -115,6 +121,7 @@ export default async function HojePage() {
           />
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-5">
+          <FollowUpsToday items={followUps} today={today} />
           <HabitsWeek habits={habitViews} week={week} today={today} />
           <HouseToday items={house} defaults={Object.fromEntries(activities.map((a) => [a.id, a.preferredTime]))} />
           {reminders.length > 0 && (

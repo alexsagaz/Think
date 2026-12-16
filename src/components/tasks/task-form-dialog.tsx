@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Sparkles, Undo2 } from "lucide-react";
+import { ChevronDown, Loader2, Plus, Sparkles, Undo2, X } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { suggestTaskAction } from "@/app/(app)/ai-actions";
@@ -16,7 +16,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { Project } from "@/lib/db/schemas";
-import { ENERGY_LABEL, PRIORITY_LABEL } from "@/lib/labels";
+import { ENERGY_LABEL, formatMinutes, PRIORITY_LABEL } from "@/lib/labels";
+import { FOLLOW_UP_LABEL, FOLLOW_UP_STATUSES, MAX_STEPS, stepsProgress, type FollowUpStatus } from "@/lib/scheduler/follow-up";
 import { ENERGY_LEVELS } from "@/lib/scheduler/types";
 import { localPartsOf } from "@/lib/scheduler/time";
 
@@ -32,6 +33,26 @@ interface FormState {
   deadline: string;
   divisible: boolean;
   minSession: string;
+  // "Mais detalhes" (decisão 83)
+  followUp: FollowUpStatus;
+  waitingFor: string;
+  waitingSince: string;
+  followUpOn: string;
+  blockedReason: string;
+  nextAction: string;
+  doneCriteria: string;
+  waitDays: string;
+  startOn: string;
+  steps: { id?: string; title: string; minutes: string; done: boolean }[];
+}
+
+function todayIso() {
+  return localPartsOf(new Date().toISOString()).date;
+}
+
+/** A seção "Mais detalhes" começa aberta quando a tarefa já usa algum desses campos. */
+function hasDetails(f: FormState) {
+  return f.followUp !== "nao_iniciada" || !!(f.nextAction || f.doneCriteria || f.waitDays || f.startOn || f.steps.length);
 }
 
 function initial(task: TaskView | null, initialTitle = "", projectId: string | null = null): FormState {
@@ -47,6 +68,16 @@ function initial(task: TaskView | null, initialTitle = "", projectId: string | n
     deadline: task?.deadlineAt ? localPartsOf(task.deadlineAt).date : "",
     divisible: task?.divisibility === "divisivel",
     minSession: task?.minSessionMin ? String(task.minSessionMin) : "",
+    followUp: task?.followUpStatus ?? "nao_iniciada",
+    waitingFor: task?.waitingFor ?? "",
+    waitingSince: task?.waitingSince ?? "",
+    followUpOn: task?.followUpOn ?? "",
+    blockedReason: task?.blockedReason ?? "",
+    nextAction: task?.nextAction ?? "",
+    doneCriteria: task?.doneCriteria ?? "",
+    waitDays: task?.waitDays != null ? String(task.waitDays) : "",
+    startOn: task?.startOn ?? "",
+    steps: (task?.steps ?? []).map((st) => ({ id: st.id, title: st.title, minutes: st.estimatedMin ? String(st.estimatedMin) : "", done: st.done })),
   };
 }
 
@@ -72,6 +103,7 @@ export function TaskFormDialog({
 }) {
   const [form, setForm] = useState<FormState>(() => initial(task, initialTitle, projectId));
   const [expanded, setExpanded] = useState(!compact);
+  const [details, setDetails] = useState(() => hasDetails(initial(task, initialTitle, projectId)));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pending, start] = useTransition();
   const titleRef = useRef<HTMLInputElement>(null);
@@ -83,6 +115,7 @@ export function TaskFormDialog({
     if (open) {
       setForm(initial(task, initialTitle, projectId));
       setExpanded(!compact);
+      setDetails(hasDetails(initial(task, initialTitle, projectId)));
       setErrors({});
       setAiNote(null);
     }
@@ -125,6 +158,20 @@ export function TaskFormDialog({
         deadline: form.deadline || null,
         divisibility: form.divisible ? "divisivel" : "nao_divisivel",
         minSessionMin: form.divisible && form.minSession ? Number(form.minSession) : null,
+        details: {
+          followUpStatus: form.followUp,
+          waitingFor: form.waitingFor,
+          waitingSince: form.waitingSince || null,
+          followUpOn: form.followUpOn || null,
+          blockedReason: form.blockedReason,
+          nextAction: form.nextAction,
+          doneCriteria: form.doneCriteria,
+          waitDays: form.waitDays ? Number(form.waitDays) : null,
+          startOn: form.startOn || null,
+        },
+        steps: form.steps
+          .filter((st) => st.title.trim())
+          .map((st) => ({ id: st.id, title: st.title, estimatedMin: st.minutes ? Number(st.minutes) : null, done: st.done })),
       });
       if (r.ok) {
         toast.success(r.message ?? "Salvo.");
@@ -133,7 +180,13 @@ export function TaskFormDialog({
           titleRef.current?.focus();
         } else onOpenChange(false);
       } else {
-        setErrors(r.fieldErrors ?? { form: r.error ?? "Não foi possível salvar." });
+        const fe = r.fieldErrors ?? { form: r.error ?? "Não foi possível salvar." };
+        // Erro dentro de "Mais detalhes": abre a seção para ela ver o campo.
+        if (["waitingFor", "blockedReason", "nextAction", "doneCriteria", "waitDays", "steps", "details"].some((k) => fe[k])) {
+          setExpanded(true);
+          setDetails(true);
+        }
+        setErrors(fe);
       }
     });
 
@@ -255,6 +308,7 @@ export function TaskFormDialog({
                 <Label htmlFor="tarefa-notas">Notas</Label>
                 <Textarea id="tarefa-notas" rows={2} maxLength={4000} value={form.notes} onChange={(e) => set("notes", e.target.value)} />
               </div>
+              <MoreDetails open={details} onToggle={() => setDetails((d) => !d)} form={form} set={set} setForm={setForm} err={err} />
             </>
           )}
 
@@ -272,5 +326,135 @@ export function TaskFormDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+type SetField = <K extends keyof FormState>(k: K, v: FormState[K]) => void;
+
+/** Seção recolhível "Mais detalhes" (decisão 83): situação, etapas e planejamento. Tudo opcional. */
+function MoreDetails({
+  open,
+  onToggle,
+  form,
+  set,
+  setForm,
+  err,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  form: FormState;
+  set: SetField;
+  setForm: React.Dispatch<React.SetStateAction<FormState>>;
+  err: (k: string) => React.ReactNode;
+}) {
+  const steps = form.steps;
+  const setStep = (i: number, patch: Partial<FormState["steps"][number]>) => setForm((f) => ({ ...f, steps: f.steps.map((st, j) => (j === i ? { ...st, ...patch } : st)) }));
+  const progress = stepsProgress(steps.filter((st) => st.title.trim()).map((st) => ({ done: st.done, estimatedMin: st.minutes ? Number(st.minutes) : null })));
+
+  return (
+    <div className="grid gap-3 rounded-2xl border border-border/70 p-3">
+      <button type="button" onClick={onToggle} aria-expanded={open} className="flex items-center justify-between gap-2 text-left text-sm font-medium">
+        <span>
+          Mais detalhes{" "}
+          {!open && <span className="font-normal text-muted-foreground">(situação, etapas, próxima ação…)</span>}
+        </span>
+        <ChevronDown className={`size-4 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+      {open && (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label>Situação</Label>
+              <Select
+                value={form.followUp}
+                onValueChange={(v) => {
+                  set("followUp", v as FollowUpStatus);
+                  if (v === "aguardando" && !form.waitingSince) set("waitingSince", todayIso());
+                }}
+              >
+                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {FOLLOW_UP_STATUSES.map((st) => <SelectItem key={st} value={st}>{FOLLOW_UP_LABEL[st]}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="tarefa-proxima">Próxima ação</Label>
+              <Input id="tarefa-proxima" maxLength={200} value={form.nextAction} onChange={(e) => set("nextAction", e.target.value)} placeholder="Ex.: mandar e-mail para a contadora" />
+            </div>
+            {form.followUp === "aguardando" && (
+              <>
+                <div className="grid gap-1.5 sm:col-span-2">
+                  <Label htmlFor="tarefa-quem">Aguardando quem</Label>
+                  <Input id="tarefa-quem" maxLength={80} value={form.waitingFor} onChange={(e) => set("waitingFor", e.target.value)} placeholder="Ex.: a contadora" />
+                  {err("waitingFor")}
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:col-span-2">
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="tarefa-desde">Desde</Label>
+                    <Input id="tarefa-desde" type="date" value={form.waitingSince} onChange={(e) => set("waitingSince", e.target.value)} />
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="tarefa-cobrar">Cobrar em</Label>
+                    <Input id="tarefa-cobrar" type="date" value={form.followUpOn} onChange={(e) => set("followUpOn", e.target.value)} />
+                  </div>
+                </div>
+              </>
+            )}
+            {form.followUp === "bloqueada" && (
+              <div className="grid gap-1.5 sm:col-span-2">
+                <Label htmlFor="tarefa-motivo">Bloqueada por quê</Label>
+                <Input id="tarefa-motivo" maxLength={300} value={form.blockedReason} onChange={(e) => set("blockedReason", e.target.value)} placeholder="Ex.: falta a senha do portal" />
+                {err("blockedReason")}
+              </div>
+            )}
+          </div>
+
+          <div className="grid gap-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <Label>Etapas</Label>
+              {progress.total > 0 && (
+                <span className="text-xs text-muted-foreground">
+                  {progress.done}/{progress.total} feitas
+                  {progress.totalMin != null && ` · soma ${formatMinutes(progress.totalMin)}${progress.unestimated ? " (parcial)" : ""}, só referência`}
+                </span>
+              )}
+            </div>
+            {steps.map((st, i) => (
+              <div key={st.id ?? `nova-${i}`} className="flex items-center gap-2">
+                <Checkbox checked={st.done} onCheckedChange={(c) => setStep(i, { done: c === true })} aria-label={`Etapa ${i + 1} feita`} />
+                <Input className="min-w-0 flex-1" maxLength={200} value={st.title} onChange={(e) => setStep(i, { title: e.target.value })} aria-label={`Etapa ${i + 1}`} placeholder={`Etapa ${i + 1}`} />
+                <Input className="w-20 shrink-0" type="number" min={1} max={600} inputMode="numeric" value={st.minutes} onChange={(e) => setStep(i, { minutes: e.target.value })} aria-label={`Minutos da etapa ${i + 1}`} placeholder="min" />
+                <Button type="button" size="icon-sm" variant="ghost" aria-label={`Remover etapa ${i + 1}`} onClick={() => setForm((f) => ({ ...f, steps: f.steps.filter((_, j) => j !== i) }))}>
+                  <X />
+                </Button>
+              </div>
+            ))}
+            {steps.length < MAX_STEPS && (
+              <Button type="button" variant="ghost" size="sm" className="justify-self-start" onClick={() => setForm((f) => ({ ...f, steps: [...f.steps, { title: "", minutes: "", done: false }] }))}>
+                <Plus /> Etapa
+              </Button>
+            )}
+            {err("steps")}
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="tarefa-inicio">Início sugerido</Label>
+              <Input id="tarefa-inicio" type="date" value={form.startOn} onChange={(e) => set("startOn", e.target.value)} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="tarefa-espera">Espera estimada (dias)</Label>
+              <Input id="tarefa-espera" type="number" min={0} max={365} inputMode="numeric" value={form.waitDays} onChange={(e) => set("waitDays", e.target.value)} />
+              {err("waitDays")}
+            </div>
+            <div className="grid gap-1.5 sm:col-span-2">
+              <Label htmlFor="tarefa-criterio">Critério de conclusão</Label>
+              <Textarea id="tarefa-criterio" rows={2} maxLength={1000} value={form.doneCriteria} onChange={(e) => set("doneCriteria", e.target.value)} placeholder="Como você vai saber que terminou?" />
+            </div>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

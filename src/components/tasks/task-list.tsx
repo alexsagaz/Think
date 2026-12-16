@@ -42,7 +42,10 @@ import { isIncomplete, remainingMinutes } from "@/lib/scheduler/fit";
 import { diffDays, localPartsOf } from "@/lib/scheduler/time";
 import { cn } from "@/lib/utils";
 import { useOptimisticList } from "@/lib/client/use-optimistic-list";
+import { FOLLOW_UP_LABEL, FOLLOW_UP_STATUSES, stepsLabel, stepsProgress } from "@/lib/scheduler/follow-up";
 import { AllocateDialog } from "./allocate-dialog";
+import { FollowUpBadge } from "./follow-up-badge";
+import { StepChecklist } from "./step-checklist";
 import { TaskFormDialog } from "./task-form-dialog";
 
 type Tab = "fila" | "agendadas" | "concluidas";
@@ -62,6 +65,8 @@ export function TaskList({
   const [tab, setTab] = useState<Tab>("fila");
   const [theme, setTheme] = useState("todos");
   const [project, setProject] = useState("todos");
+  const [situation, setSituation] = useState("todas");
+  const [openSteps, setOpenSteps] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>("prazo");
   const [editing, setEditing] = useState<TaskView | null | "new">(null);
   const [allocating, setAllocating] = useState<TaskView | null>(null);
@@ -92,6 +97,7 @@ export function TaskList({
           (theme === "sem" ? t.areaId === null : t.areaId === theme),
       )
       .filter((t) => project === "todos" || t.projectId === project)
+      .filter((t) => situation === "todas" || t.followUpStatus === situation)
       .sort((a, b) => {
         if (sort === "recentes") return b.queuedAt.localeCompare(a.queuedAt);
         if (sort === "prioridade")
@@ -104,7 +110,7 @@ export function TaskList({
           a.priority - b.priority
         );
       });
-  }, [tasks, tab, theme, project, sort]);
+  }, [tasks, tab, theme, project, situation, sort]);
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
@@ -171,6 +177,19 @@ export function TaskList({
             ))}
           </SelectContent>
         </Select>
+        <Select value={situation} onValueChange={setSituation}>
+          <SelectTrigger size="sm" aria-label="Filtrar por situação">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todas">Todas as situações</SelectItem>
+            {FOLLOW_UP_STATUSES.map((st) => (
+              <SelectItem key={st} value={st}>
+                {FOLLOW_UP_LABEL[st]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Select value={sort} onValueChange={(v) => setSort(v as Sort)}>
           <SelectTrigger size="sm" aria-label="Ordenar">
             <SelectValue />
@@ -196,17 +215,25 @@ export function TaskList({
               ? diffDays(today, localPartsOf(t.deadlineAt).date)
               : null;
             const incomplete = isIncomplete(t);
+            const progress = stepsProgress(t.steps);
+            const stepsOpen = openSteps === t.id;
             return (
               <li
                 key={t.id}
                 className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm"
               >
-                <span className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="flex min-w-40 flex-1 items-center gap-2">
                   <AreaDot area={t.area} />
                   <span className="min-w-0">
                     <span className="block truncate font-medium">
                       {t.title}
                     </span>
+                    {t.nextAction && t.status !== "concluida" && (
+                      <span className="block truncate text-xs">
+                        <span className="text-muted-foreground">Próxima ação: </span>
+                        {t.nextAction}
+                      </span>
+                    )}
                     <span className="block truncate text-xs text-muted-foreground">
                       {[
                         t.area?.name ?? null,
@@ -232,6 +259,27 @@ export function TaskList({
                     </span>
                   </span>
                 </span>
+                {t.status !== "concluida" && (
+                  <FollowUpBadge
+                    status={t.followUpStatus}
+                    waitingFor={t.waitingFor}
+                    followUpOn={t.followUpOn}
+                    blockedReason={t.blockedReason}
+                  />
+                )}
+                {progress.total > 0 && (
+                  <button
+                    type="button"
+                    aria-expanded={stepsOpen}
+                    onClick={() => setOpenSteps(stepsOpen ? null : t.id)}
+                    className={cn(
+                      "rounded px-1.5 py-0.5 text-xs tabular-nums underline-offset-2 hover:underline",
+                      progress.allDone ? "bg-broto/30 text-ink" : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {stepsLabel(progress)}
+                  </button>
+                )}
                 {incomplete && t.status === "na_fila" && (
                   <span className="rounded border border-dashed px-1.5 py-0.5 text-xs text-muted-foreground">
                     a completar
@@ -404,6 +452,14 @@ export function TaskList({
                     </Button>
                   )}
                 </span>
+                {stepsOpen && (
+                  <StepChecklist
+                    className="basis-full pb-1 pl-5"
+                    taskId={t.id}
+                    taskTitle={t.title}
+                    steps={t.steps}
+                  />
+                )}
               </li>
             );
           })}

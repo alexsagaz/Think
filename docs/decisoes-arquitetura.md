@@ -320,6 +320,24 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
       - o Google respondeu 503 ("alta demanda") com frequência, e uma chamada levou 139 s. Então: uma nova tentativa automática no 503/500, limite de 25 s, e as mensagens "sobrecarregada, tente de novo em um minuto ou preencha à mão";
       - o cabeçalho `x-goog-api-key` do endpoint nativo (o que o app usa) é o documentado, mas não deu para testar daqui. O primeiro uso em produção confirma; se falhar, o app mostra "chave recusada".
 
+83. **Projetos de trabalho: etapas, situação, dependências e importação (16/12, aprovado pela usuária):**
+    - quatro fases, com aprovação ao fim de cada uma e **antes de qualquer migração em produção**:
+      - Fase 1: etapas (R1), situação (R2) e campos de planejamento (R4);
+      - Fase 2: dependências entre tarefas (R3);
+      - Fase 3: importação por JSON (R5);
+      - Fase 4: casa e cuidados entram no dia, com capacidade, horário e uma linha do dia cronológica;
+    - **ambiente de teste (opção A)**: Postgres local e prévia local; só depois, com o ok dela, a migração vai para produção. Há um só projeto Supabase, e os previews da Vercel usam o banco de produção. As migrações só acrescentam, então o app publicado continua funcionando com o banco novo;
+    - migrações **só aditivas**: nada é renomeado ou removido. Cada uma tem um script de desfazer em `supabase/rollback/`;
+    - **etapas**: tabela nova `task_steps` (título, duração opcional, feita, ordem), um nível só. Os "Subpassos" do Foco passam a usar essa tabela. A coluna antiga `tasks.steps` fica, sem uso (estava vazia em produção). A soma das durações das etapas aparece só como referência; a duração da tarefa continua sendo o tempo ativo. Concluir a última etapa só **sugere** concluir a tarefa;
+    - **situação** (`follow_up_status`), separada dos estados de planejamento (`status`): não iniciada, em andamento, aguardando, bloqueada ou concluída:
+      - aguardando pede quem e desde quando, com "cobrar em" opcional. A partir dessa data, o Hoje mostra "Cobrar …";
+      - bloqueada pede o motivo (na Fase 2, também a tarefa que bloqueia);
+      - a coerência entre concluída (`status`) e situação concluída fica **num gatilho do banco**, porque a conclusão acontece em quatro lugares (app, sessão de foco, bloco livre e resultado de bloco). Desmarcar a conclusão volta a situação para não iniciada;
+      - marcar uma etapa como feita numa tarefa não iniciada a deixa em andamento;
+      - "Puxar da fila" e a capacidade do dia ignoram tarefas aguardando ou bloqueadas;
+    - **campos de planejamento**, todos opcionais e na seção recolhível "Mais detalhes": próxima ação (aparece abaixo do título), critério de conclusão, espera estimada em dias e início sugerido;
+    - **Encaixadas** (`status = agendada`) é sobra do modelo antigo de blocos e não muda.
+
 ## Lacunas abertas
 
 - ~~Tarefas domésticas sem bloco de tema `casa`~~: resolvido na decisão 36.

@@ -31,6 +31,16 @@ const task = (over: Partial<Task> = {}): Task => ({
   plannedTime: null,
   planPosition: 0,
   completedAt: null,
+  followUpStatus: "nao_iniciada",
+  waitingFor: null,
+  waitingSince: null,
+  followUpOn: null,
+  blockedReason: null,
+  nextAction: null,
+  doneCriteria: null,
+  waitDays: null,
+  startOn: null,
+  steps: [],
   ...over,
 });
 

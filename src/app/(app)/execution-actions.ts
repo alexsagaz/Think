@@ -11,10 +11,7 @@ import {
   setBlockDone,
   startFreeBlock,
   finishFocusSession,
-  saveTaskSteps,
   startFocusSession,
-  stepsSchema,
-  type Step,
 } from "@/lib/db/execution";
 import { MAX_FOCUS_MIN } from "@/lib/scheduler/pomodoro";
 import type { ActionResult } from "./action-types";
@@ -58,15 +55,6 @@ export async function discardFocusAction(input: { sessionId: string }): Promise<
     await discardFocusSession(db, parsed.data.sessionId);
     return { ok: true, message: "Sessão descartada (não conta tempo)." };
   }, "descartar_foco");
-}
-
-export async function saveStepsAction(input: { taskId: string; steps: Step[] }): Promise<ActionResult> {
-  const parsed = z.object({ taskId: z.uuid(), steps: stepsSchema }).safeParse(input);
-  if (!parsed.success) return invalid(parsed.error);
-  return runAction(async ({ db }) => {
-    await saveTaskSteps(db, parsed.data.taskId, parsed.data.steps);
-    return { ok: true };
-  }, "subpassos");
 }
 
 // ---------- Bloco livre (decisão 77) ----------

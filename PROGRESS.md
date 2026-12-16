@@ -184,6 +184,7 @@
   - teste real com a chave: modelo confirmado; o schema da captura foi simplificado depois de o Gemini recusá-lo; o 503 de "alta demanda" do Google é frequente, então o app tenta de novo uma vez e avisa com clareza;
   - testes: tsc ok, 171 unitários, 56 de banco e build ok. Sem migration.
 - **Fila nova (decisão 78):** 1a horários, cuidados e voz ✅ → 1b humor, cores e mover para projeto ✅ → 2 agenda ✅ → 3 roda da vida ✅ → 5 IA ✅ (falta a chave). O 4 (roteiro) saiu (decisão 79).
+- **Projetos de trabalho (decisão 83):** Fase 0 diagnóstico ✅ → Fase 1 etapas, situação e planejamento (código pronto e testado localmente; migração `20261216000001_etapas_situacao` aguardando ok para produção) → Fase 2 dependências → Fase 3 importação → Fase 4 casa e cuidados no dia.
 - A fila combinada na decisão 72 terminou. Próximo passo: a usuária usar e dizer o que falta. Depois, a Fase 3 (segundo cérebro).
 
 **Pendências reais**

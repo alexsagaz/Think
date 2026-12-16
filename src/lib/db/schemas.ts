@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { isValidColor } from "@/lib/colors";
 import { endsAfterStart, isValidHHMM, parseHHMM } from "@/lib/scheduler/time";
+import { FOLLOW_UP_STATUSES, MAX_STEPS, orderedSteps, type TaskStep } from "@/lib/scheduler/follow-up";
 import {
   BLOCK_KINDS,
   ENERGY_LEVELS,
@@ -196,7 +197,7 @@ export const toggleActiveInputSchema = z.object({ blockId: z.uuid(), active: z.b
 
 // ---------- Fase 2A ----------
 
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const PROJECT_STATUSES = ["ideia", "ativo", "pausado", "concluido"] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
@@ -251,6 +252,17 @@ export const areaRowSchema = z
   );
 export type Project = z.output<typeof projectRowSchema>;
 
+/** Etapa (decisão 83). */
+export const stepRowSchema = z
+  .object({
+    id: z.uuid(),
+    title: z.string(),
+    estimated_min: z.number().int().nullable(),
+    done: z.boolean(),
+    position: z.number().int(),
+  })
+  .transform((r): TaskStep => ({ id: r.id, title: r.title, estimatedMin: r.estimated_min, done: r.done, position: r.position }));
+
 export const taskRowSchema = z
   .object({
     id: z.uuid(),
@@ -273,6 +285,17 @@ export const taskRowSchema = z
     plan_position: z.number().int().optional(),
     completed_at: z.string().nullable().optional(),
     task_sessions: z.array(z.object({ minutes: z.number().int() })).optional(),
+    // Decisão 83: opcionais para que consultas antigas, sem essas colunas, continuem válidas.
+    follow_up_status: z.enum(FOLLOW_UP_STATUSES).optional(),
+    waiting_for: z.string().nullable().optional(),
+    waiting_since: isoDate.nullable().optional(),
+    follow_up_on: isoDate.nullable().optional(),
+    blocked_reason: z.string().nullable().optional(),
+    next_action: z.string().nullable().optional(),
+    done_criteria: z.string().nullable().optional(),
+    wait_days: z.number().int().nullable().optional(),
+    start_on: isoDate.nullable().optional(),
+    task_steps: z.array(stepRowSchema).optional(),
   })
   .transform(
     (r): Task => ({
@@ -296,6 +319,16 @@ export const taskRowSchema = z
       plannedTime: r.planned_time ? r.planned_time.slice(0, 5) : null,
       planPosition: r.plan_position ?? 0,
       completedAt: r.completed_at ?? null,
+      followUpStatus: r.follow_up_status ?? (r.status === "concluida" ? "concluida" : "nao_iniciada"),
+      waitingFor: r.waiting_for ?? null,
+      waitingSince: r.waiting_since ?? null,
+      followUpOn: r.follow_up_on ?? null,
+      blockedReason: r.blocked_reason ?? null,
+      nextAction: r.next_action ?? null,
+      doneCriteria: r.done_criteria ?? null,
+      waitDays: r.wait_days ?? null,
+      startOn: r.start_on ?? null,
+      steps: orderedSteps(r.task_steps ?? []),
     }),
   );
 
@@ -350,6 +383,38 @@ const optionalText = (max: number) =>
     .optional()
     .transform((v) => (v ? v : null));
 
+const optionalDate = isoDate.nullable().optional().transform((v) => v ?? null);
+
+/** Situação e campos de planejamento (decisão 83). */
+export const taskDetailsSchema = z
+  .object({
+    followUpStatus: z.enum(FOLLOW_UP_STATUSES).default("nao_iniciada"),
+    waitingFor: optionalText(80),
+    waitingSince: optionalDate,
+    followUpOn: optionalDate,
+    blockedReason: optionalText(300),
+    nextAction: optionalText(200),
+    doneCriteria: optionalText(1000),
+    waitDays: z.number().int().min(0).max(365, "No máximo 365 dias.").nullable().optional().transform((v) => v ?? null),
+    startOn: optionalDate,
+  })
+  .superRefine((d, ctx) => {
+    if (d.followUpStatus === "aguardando" && !d.waitingFor)
+      ctx.addIssue({ code: "custom", path: ["waitingFor"], message: "Aguardando quem? Escreva um nome curto (ex.: contadora)." });
+    if (d.followUpStatus === "bloqueada" && !d.blockedReason)
+      ctx.addIssue({ code: "custom", path: ["blockedReason"], message: "Bloqueada por quê? Escreva o motivo." });
+  });
+export type TaskDetailsInput = z.input<typeof taskDetailsSchema>;
+
+/** Etapa vinda do formulário: com `id` atualiza, sem `id` cria. */
+export const stepInputSchema = z.object({
+  id: z.uuid().optional(),
+  title: z.string().trim().min(1, "Etapa sem título.").max(200, "Use no máximo 200 caracteres."),
+  estimatedMin: z.number().int().min(1).max(600).nullable().optional().transform((v) => v ?? null),
+  done: z.boolean().default(false),
+});
+export type StepInput = z.input<typeof stepInputSchema>;
+
 export const taskInputSchema = z.object({
   id: z.uuid().optional(),
   title: z.string().trim().min(1, "Informe um título.").max(200, "Use no máximo 200 caracteres."),
@@ -363,6 +428,12 @@ export const taskInputSchema = z.object({
   deadline: isoDate.nullable().optional().transform((v) => v ?? null),
   divisibility: z.enum(["nao_divisivel", "divisivel"]).default("nao_divisivel"),
   minSessionMin: z.number().int().min(5).max(600).nullable().optional().transform((v) => v ?? null),
+  /**
+   * Decisão 83. `undefined` = não mexe (quem salva sem a seção "Mais detalhes",
+   * como a captura e a IA, não apaga a situação nem as etapas).
+   */
+  details: taskDetailsSchema.optional(),
+  steps: z.array(stepInputSchema).max(MAX_STEPS, `Use no máximo ${MAX_STEPS} etapas.`).optional(),
 });
 export type TaskInput = z.input<typeof taskInputSchema>;
 

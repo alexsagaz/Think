@@ -6,9 +6,8 @@ import { localPartsOf, zonedInstant } from "@/lib/scheduler/time";
 import type { Task } from "@/lib/scheduler/types";
 import { DbError, toDbError } from "./errors";
 import { taskRowSchema } from "./schemas";
+import { TASK_COLUMNS } from "./tasks";
 
-const TASK_COLUMNS =
-  "id, title, notes, theme, area_id, project_id, priority, energy_level, estimated_min, deadline_at, divisibility, min_session_min, status, times_postponed, queued_at, planned_for, planned_time, plan_position, completed_at, task_sessions(minutes)";
 
 const levelSchema = z.enum(CAPACITY_LEVELS);
 

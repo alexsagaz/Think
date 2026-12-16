@@ -7,7 +7,6 @@ import {
   addInterruptionAction,
   discardFocusAction,
   finishFocusAction,
-  saveStepsAction,
   startFocusAction,
 } from "@/app/(app)/execution-actions";
 import { Button } from "@/components/ui/button";
@@ -15,8 +14,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { MAX_BLOCK_TASKS, type ExecTask, type FocusSession, type Interruption, type Step } from "@/lib/db/execution";
+import { MAX_BLOCK_TASKS, type ExecTask, type FocusSession, type Interruption } from "@/lib/db/execution";
+import { StepChecklist } from "@/components/tasks/step-checklist";
 import { formatMinutes } from "@/lib/labels";
+import { stepsLabel, stepsProgress } from "@/lib/scheduler/follow-up";
 import {
   breakState,
   clampDuration,
@@ -567,8 +568,21 @@ export function FocusWorkspace({
           </div>
         )}
 
-        {/* Subpassos */}
-        {active && <StepsEditor key={active.id} taskId={active.id} steps={active.steps} />}
+        {/* Etapas (decisão 83): a próxima aberta em destaque */}
+        {active && (
+          <div className="grid gap-2">
+            <h3 className="text-sm font-medium">
+              Etapas {active.steps.length > 0 && <span className="font-normal text-muted-foreground">({stepsLabel(stepsProgress(active.steps))})</span>}
+            </h3>
+            {active.nextAction && (
+              <p className="text-sm">
+                <span className="text-muted-foreground">Próxima ação: </span>
+                {active.nextAction}
+              </p>
+            )}
+            <StepChecklist key={active.id} taskId={active.id} taskTitle={active.title} steps={active.steps} editable showNext />
+          </div>
+        )}
       </section>
       )}
 
@@ -650,61 +664,6 @@ function TaskGroup({
           </li>
         ))}
       </ul>
-    </div>
-  );
-}
-
-/** Subpassos da tarefa: marcar, acrescentar e remover respondem na hora. */
-function StepsEditor({ taskId, steps: serverSteps }: { taskId: string; steps: Step[] }) {
-  const [steps, setOptimisticSteps] = useOptimistic(serverSteps);
-  const [text, setText] = useState("");
-
-  const save = (next: Step[]) =>
-    startTransition(async () => {
-      setOptimisticSteps(next);
-      const r = await saveStepsAction({ taskId, steps: next });
-      if (!r.ok) toast.error(r.error ?? "Não foi possível salvar os subpassos.");
-    });
-
-  const add = (e: React.FormEvent) => {
-    e.preventDefault();
-    const t = text.trim();
-    if (!t || steps.length >= 12) return;
-    setText("");
-    save([...steps, { text: t, done: false }]);
-  };
-
-  const done = steps.filter((s) => s.done).length;
-  return (
-    <div className="grid gap-2">
-      <h3 className="text-sm font-medium">
-        Subpassos {steps.length > 0 && <span className="font-normal text-muted-foreground">({done}/{steps.length})</span>}
-      </h3>
-      {steps.length > 0 && (
-        <ul className="grid gap-1">
-          {steps.map((s, idx) => (
-            <li key={`${idx}-${s.text}`} className="flex items-center gap-2 text-sm">
-              <Checkbox
-                checked={s.done}
-                onCheckedChange={(c) => save(steps.map((x, i) => (i === idx ? { ...x, done: c === true } : x)))}
-                aria-label={`Feito: ${s.text}`}
-              />
-              <span className={cn("min-w-0 flex-1 break-words", s.done && "text-muted-foreground line-through")}>{s.text}</span>
-              <Button size="icon-xs" variant="ghost" aria-label={`Remover ${s.text}`} onClick={() => save(steps.filter((_, i) => i !== idx))}>
-                <X />
-              </Button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {steps.length < 12 && (
-        <form onSubmit={add} className="flex gap-2">
-          <Input value={text} maxLength={200} onChange={(e) => setText(e.target.value)} placeholder="Acrescentar subpasso (Enter)" aria-label="Novo subpasso" />
-          <Button type="submit" variant="outline" disabled={!text.trim()}>
-            Acrescentar
-          </Button>
-        </form>
-      )}
     </div>
   );
 }

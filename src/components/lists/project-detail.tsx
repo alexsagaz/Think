@@ -17,6 +17,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { Project } from "@/lib/db/schemas";
+import { FollowUpBadge } from "@/components/tasks/follow-up-badge";
+import { stepsLabel, stepsProgress } from "@/lib/scheduler/follow-up";
 import { formatMinutes } from "@/lib/labels";
 
 const STATUS = { ideia: "Ideia", ativo: "Ativo", pausado: "Pausado", concluido: "Concluído" } as const;
@@ -103,6 +105,8 @@ export function ProjectDetail({ project, steps, areas, today }: { project: Proje
               <Checkbox checked={s.status === "concluida"} disabled={pending} onCheckedChange={(c) => toggle(s, c === true)} aria-label={`Feito: ${s.title}`} />
               <span className={`min-w-0 flex-1 truncate ${s.status === "concluida" ? "text-muted-foreground line-through" : ""}`}>{s.title}</span>
               {s.status === "agendada" && <span className="text-xs italic text-muted-foreground">encaixado</span>}
+              {s.status !== "concluida" && <FollowUpBadge status={s.followUpStatus} waitingFor={s.waitingFor} followUpOn={s.followUpOn} blockedReason={s.blockedReason} className="hidden sm:inline" />}
+              {s.steps.length > 0 && <span className="text-xs tabular-nums text-muted-foreground">{stepsLabel(stepsProgress(s.steps))}</span>}
               {s.estimatedMin ? <span className="text-xs text-muted-foreground">{formatMinutes(s.estimatedMin)}</span> : null}
               {s.status === "na_fila" && (
                 <Button size="icon-xs" variant="ghost" title="Planejar para um dia" aria-label={`Planejar ${s.title}`} onClick={() => setAllocating(s)}>

@@ -85,7 +85,7 @@ afterAll(async () => {
 });
 
 describe("migrations", () => {
-  it("criam as 26 tabelas com RLS ativo", async () => {
+  it("criam as 27 tabelas com RLS ativo", async () => {
     const { rows } = await db.query<{ relname: string; relrowsecurity: boolean }>(
       `select c.relname, c.relrowsecurity
          from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -116,6 +116,7 @@ describe("migrations", () => {
       "scheduled_items",
       "shopping_items",
       "task_sessions",
+      "task_steps",
       "tasks",
       "user_preferences",
       "week_plans",
@@ -1179,5 +1180,107 @@ describe("Pacote 3 — roda da vida (decisão 81)", () => {
       ]);
       await expectSqlError("23514", () => c.query("select public.mesclar_area($1, $1)", [destino]));
     });
+  });
+});
+
+describe("Projetos de trabalho, Fase 1 — etapas e situação (decisão 83)", () => {
+  const one = async <T = Record<string, unknown>>(c: pg.Client, sql: string, params: unknown[] = []) =>
+    (await c.query(sql, params)).rows[0] as T;
+  const task = async (c: pg.Client, title: string, extra = "") =>
+    (await one<{ id: string }>(c, `insert into public.tasks (title${extra ? ", status" : ""}) values ($1${extra ? ", $2" : ""}) returning id`, extra ? [title, extra] : [title])).id;
+  const sit = async (c: pg.Client, id: string) => one<{ status: string; follow_up_status: string; done: boolean }>(c, "select status, follow_up_status, completed_at is not null done from public.tasks where id = $1", [id]);
+
+  it("tarefa nova começa não iniciada; criada concluída vira situação concluída", async () => {
+    await asUser(USER_A, async (c) => {
+      expect(await sit(c, await task(c, "Nova F1"))).toEqual({ status: "na_fila", follow_up_status: "nao_iniciada", done: false });
+      expect((await sit(c, await task(c, "Já feita F1", "concluida"))).follow_up_status).toBe("concluida");
+    });
+  });
+
+  it("concluir por qualquer caminho deixa as duas coisas coerentes, e desmarcar volta", async () => {
+    await asUser(USER_A, async (c) => {
+      const a = await task(c, "Coerência F1");
+      await c.query("update public.tasks set follow_up_status = 'aguardando', waiting_for = 'contadora', waiting_since = '2026-12-16' where id = $1", [a]);
+      await c.query("update public.tasks set status = 'concluida', completed_at = now() where id = $1", [a]);
+      expect(await sit(c, a)).toEqual({ status: "concluida", follow_up_status: "concluida", done: true });
+      await c.query("update public.tasks set status = 'na_fila', completed_at = null where id = $1", [a]);
+      expect(await sit(c, a)).toEqual({ status: "na_fila", follow_up_status: "nao_iniciada", done: false });
+
+      // Pela situação: concluída marca a tarefa; sair de concluída devolve à fila.
+      await c.query("update public.tasks set follow_up_status = 'concluida' where id = $1", [a]);
+      expect(await sit(c, a)).toEqual({ status: "concluida", follow_up_status: "concluida", done: true });
+      await c.query("update public.tasks set follow_up_status = 'em_andamento' where id = $1", [a]);
+      expect(await sit(c, a)).toEqual({ status: "na_fila", follow_up_status: "em_andamento", done: false });
+
+      // Fechar sessão de foco concluindo também passa pelo gatilho.
+      await c.query("delete from public.task_sessions where ended_at is null");
+      await c.query("delete from public.free_blocks where ended_at is null");
+      const s = (await one<{ id: string }>(c, "select public.iniciar_sessao_foco($1, 25) id", [a])).id;
+      await c.query("select public.registrar_sessao_foco($1, null, true)", [s]);
+      expect((await sit(c, a)).follow_up_status).toBe("concluida");
+    });
+  });
+
+  it("aguardando pede quem e desde quando; campos novos têm limites", async () => {
+    await asUser(USER_A, async (c) => {
+      const a = await task(c, "Aguardando F1");
+      await c.query("savepoint s");
+      await expectSqlError("23514", () => c.query("update public.tasks set follow_up_status = 'aguardando' where id = $1", [a]));
+      await c.query("rollback to savepoint s");
+      await expectSqlError("23514", () => c.query("update public.tasks set wait_days = 400 where id = $1", [a]));
+      await c.query("rollback to savepoint s");
+      await expectSqlError("23514", () => c.query("update public.tasks set follow_up_status = 'pausada' where id = $1", [a]));
+      await c.query("rollback to savepoint s");
+      await c.query(
+        "update public.tasks set follow_up_status = 'aguardando', waiting_for = 'contadora', waiting_since = '2026-12-16', follow_up_on = '2026-12-18', next_action = 'Mandar e-mail', done_criteria = 'Guia paga', wait_days = 2, start_on = '2026-12-16' where id = $1",
+        [a],
+      );
+      expect((await one(c, "select follow_up_on::text, wait_days from public.tasks where id = $1", [a]))).toEqual({ follow_up_on: "2026-12-18", wait_days: 2 });
+    });
+  });
+
+  it("etapas: marcar uma deixa a tarefa em andamento; apagar a tarefa apaga as etapas", async () => {
+    await asUser(USER_A, async (c) => {
+      const a = await task(c, "Com etapas F1");
+      await c.query("insert into public.task_steps (task_id, title, estimated_min, position) values ($1, 'um', 30, 0), ($1, 'dois', null, 1), ($1, 'três', 15, 2)", [a]);
+      expect((await sit(c, a)).follow_up_status).toBe("nao_iniciada");
+      await c.query("update public.task_steps set done = true where task_id = $1 and position < 2", [a]);
+      expect((await sit(c, a)).follow_up_status).toBe("em_andamento");
+      expect((await one(c, "select count(*) filter (where done)::int feitas, count(*)::int total from public.task_steps where task_id = $1", [a]))).toEqual({ feitas: 2, total: 3 });
+      // Etapa não conclui a tarefa sozinha.
+      await c.query("update public.task_steps set done = true where task_id = $1", [a]);
+      expect((await sit(c, a)).status).toBe("na_fila");
+      await c.query("delete from public.tasks where id = $1", [a]);
+      expect((await one<{ n: number }>(c, "select count(*)::int n from public.task_steps where task_id = $1", [a])).n).toBe(0);
+    });
+  });
+
+  it("etapas são da conta: outra conta não vê nem pendura etapa em tarefa alheia", async () => {
+    const a = await asUser(
+      USER_A,
+      async (c) => {
+        const id = await task(c, "Privada F1");
+        await c.query("insert into public.task_steps (task_id, title) values ($1, 'segredo')", [id]);
+        return id;
+      },
+      { commit: true },
+    );
+    await asUser(USER_B, async (c) => {
+      expect((await one<{ n: number }>(c, "select count(*)::int n from public.task_steps")).n).toBe(0);
+      await expect(c.query("insert into public.task_steps (task_id, title) values ($1, 'invasão')", [a])).rejects.toMatchObject({ code: "23503" });
+    });
+  });
+
+  it("o script de desfazer roda e deixa o resto como antes", async () => {
+    const down = readFileSync(join(root, "supabase", "rollback", "20261216000001_etapas_situacao.down.sql"), "utf8");
+    await db.query("begin");
+    try {
+      await db.query(down);
+      const cols = (await db.query("select column_name from information_schema.columns where table_schema = 'public' and table_name = 'tasks' and column_name in ('follow_up_status', 'status')")).rows.map((r) => r.column_name);
+      expect(cols).toEqual(["status"]);
+      expect((await db.query("select to_regclass('public.task_steps') t")).rows[0].t).toBeNull();
+    } finally {
+      await db.query("rollback");
+    }
   });
 });

@@ -60,14 +60,15 @@ export interface PlanLoad {
  * o já feito em sessões de foco) contra a capacidade escolhida.
  */
 export function planLoad(
-  tasks: readonly { estimatedMin: number | null; doneMin?: number; done?: boolean }[],
+  /** `paused` preenchido (aguardando ou bloqueada, decisão 83): fica fora da conta. */
+  tasks: readonly { estimatedMin: number | null; doneMin?: number; done?: boolean; paused?: boolean | string | null }[],
   level: CapacityLevel,
   settings: CapacitySettings,
 ): PlanLoad {
   let plannedMin = 0;
   let unestimated = 0;
   for (const t of tasks) {
-    if (t.done) continue;
+    if (t.done || t.paused) continue;
     if (t.estimatedMin == null) {
       unestimated += 1;
       plannedMin += UNESTIMATED_TASK_MIN;

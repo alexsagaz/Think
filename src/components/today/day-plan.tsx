@@ -51,6 +51,10 @@ export interface PlanTaskView {
   projectName: string | null;
   deadline: string | null;
   priority: number;
+  /** Aguardando ou bloqueada (decisão 83): fica fora da capacidade e mostra o porquê. */
+  paused?: string | null;
+  /** "2/5 etapas", quando há etapas. */
+  stepsText?: string;
 }
 
 interface State {
@@ -327,6 +331,8 @@ export function DayPlan({
                   {t.deadline && (
                     <span>prazo {formatShortDate(t.deadline)}</span>
                   )}
+                  {t.stepsText && <span className="tabular-nums">{t.stepsText}</span>}
+                  {t.paused && !t.done && <span className="italic">{t.paused} · fora da conta</span>}
                 </div>
               </div>
               {!t.done && !t.id.startsWith("tmp-") && (

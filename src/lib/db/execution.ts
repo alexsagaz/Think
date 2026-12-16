@@ -4,11 +4,10 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { orderedSteps, type TaskStep } from "@/lib/scheduler/follow-up";
 import { DbError, toDbError } from "./errors";
+import { stepRowSchema } from "./schemas";
 
-export const stepSchema = z.object({ text: z.string().trim().min(1).max(200), done: z.boolean() });
-export const stepsSchema = z.array(stepSchema).max(12, "Use no máximo 12 subpassos.");
-export type Step = z.infer<typeof stepSchema>;
 
 const interruptionSchema = z.object({ at: z.string(), note: z.string() });
 export type Interruption = z.infer<typeof interruptionSchema>;
@@ -23,7 +22,9 @@ export interface ExecTask {
   priority: number;
   estimatedMin: number | null;
   deadlineAt: string | null;
-  steps: Step[];
+  /** Etapas (decisão 83), na ordem. */
+  steps: TaskStep[];
+  nextAction: string | null;
   sessionCount: number;
   doneMin: number;
   /** Plano do dia (decisão 70). */
@@ -67,7 +68,8 @@ const execTaskRow = z
     priority: z.number().int(),
     estimated_min: z.number().int().nullable(),
     deadline_at: z.string().nullable(),
-    steps: stepsSchema.catch([]),
+    task_steps: z.array(stepRowSchema).optional(),
+    next_action: z.string().nullable().optional(),
     planned_for: z.string().nullable().optional(),
     planned_time: z.string().nullable().optional(),
     task_sessions: sessionsEmbed,
@@ -85,7 +87,8 @@ const execTaskRow = z
         priority: r.priority,
         estimatedMin: r.estimated_min,
         deadlineAt: r.deadline_at,
-        steps: r.steps,
+        steps: orderedSteps(r.task_steps ?? []),
+        nextAction: r.next_action ?? null,
         sessionCount: closed.length,
         doneMin: closed.reduce((sum, s) => sum + s.minutes, 0),
         plannedFor: r.planned_for ?? null,
@@ -124,7 +127,7 @@ const SESSION_COLUMNS = "id, task_id, started_at, ended_at, planned_min, minutes
 export async function listExecTasks(db: SupabaseClient): Promise<ExecTask[]> {
   const { data, error } = await db
     .from("tasks")
-    .select("id, title, notes, project_id, area_id, status, priority, estimated_min, deadline_at, steps, planned_for, planned_time, task_sessions(minutes, ended_at)")
+    .select("id, title, notes, project_id, area_id, status, priority, estimated_min, deadline_at, next_action, planned_for, planned_time, task_sessions(minutes, ended_at), task_steps(id, title, estimated_min, done, position)")
     .in("status", ["na_fila", "agendada"])
     .order("queued_at", { ascending: true });
   if (error) throw toDbError("Carregar tarefas", error);
@@ -186,12 +189,6 @@ export async function discardFocusSession(db: SupabaseClient, sessionId: string)
   const { data, error } = await db.from("task_sessions").delete().eq("id", sessionId).is("ended_at", null).select("id");
   if (error) throw toDbError("Descartar sessão", error);
   if (!data?.length) throw new DbError("Sessão não encontrada ou já encerrada.");
-}
-
-export async function saveTaskSteps(db: SupabaseClient, taskId: string, steps: Step[]): Promise<void> {
-  const { data, error } = await db.from("tasks").update({ steps }).eq("id", taskId).select("id");
-  if (error) throw toDbError("Salvar subpassos", error);
-  if (!data?.length) throw new DbError("Tarefa não encontrada.");
 }
 
 // ---------- Bloco livre (decisão 77) ----------

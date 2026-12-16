@@ -5,6 +5,7 @@ import { loadAppointments, loadCapacitySettings, loadDayCapacity, loadPlannedTas
 import { listProjects, listTasks } from "@/lib/db/tasks";
 import { groupByDate, type AgendaState, type AgendaTask } from "@/lib/scheduler/agenda";
 import { compareTasks } from "@/lib/scheduler/fit";
+import { isPullable, pausedText } from "@/lib/scheduler/follow-up";
 import type { CapacitySettings } from "@/lib/scheduler/flex";
 import { localPartsOf } from "@/lib/scheduler/time";
 import type { Task } from "@/lib/scheduler/types";
@@ -19,6 +20,7 @@ function toAgendaTask(t: Task, projects: Map<string, string>, timezone: string):
     done: t.status === "concluida",
     projectName: t.projectId ? (projects.get(t.projectId) ?? null) : null,
     deadline: t.deadlineAt ? localPartsOf(t.deadlineAt, timezone).date : null,
+    paused: pausedText(t),
   };
 }
 
@@ -58,7 +60,7 @@ export async function loadAgenda(
 
   // Fila: sem dia, ou com dia que já passou sem decisão.
   const queue = open
-    .filter((t) => t.plannedFor === null || t.plannedFor < today)
+    .filter((t) => (t.plannedFor === null || t.plannedFor < today) && isPullable(t))
     .sort(compareTasks)
     .map((t) => toAgendaTask(t, names, timezone));
 

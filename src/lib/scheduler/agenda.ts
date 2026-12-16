@@ -13,6 +13,8 @@ export interface AgendaTask {
   done: boolean;
   projectName: string | null;
   deadline: string | null;
+  /** Aguardando ou bloqueada (decisão 83): fora da capacidade. */
+  paused?: string | null;
 }
 
 export interface AgendaAppointment {

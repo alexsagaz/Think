@@ -2,6 +2,7 @@
  * Tipos de domínio compartilhados pelas regras puras de agendamento.
  * Sem dependências de rede, banco ou IA.
  */
+import type { FollowUpStatus, TaskStep } from "./follow-up";
 
 /** Dia da semana ISO: 1 = segunda … 7 = domingo. */
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
@@ -183,6 +184,20 @@ export interface Task {
   plannedTime: string | null;
   planPosition: number;
   completedAt: string | null;
+  /** Acompanhamento (decisão 83): situação, separada do estado de planejamento. */
+  followUpStatus: FollowUpStatus;
+  /** Aguardando: quem, desde quando e quando cobrar. */
+  waitingFor: string | null;
+  waitingSince: string | null;
+  followUpOn: string | null;
+  blockedReason: string | null;
+  /** Planejamento (opcionais). */
+  nextAction: string | null;
+  doneCriteria: string | null;
+  waitDays: number | null;
+  startOn: string | null;
+  /** Etapas, na ordem. */
+  steps: TaskStep[];
 }
 
 export const OCCURRENCE_STATUSES = [

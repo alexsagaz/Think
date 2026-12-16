@@ -6,6 +6,7 @@ import { PlanTabs } from "@/components/planning/plan-tabs";
 import { WeekBoard, type WeekDayView } from "@/components/planning/week-board";
 import { WeekFocus } from "@/components/planning/week-focus";
 import type { PlanTaskView } from "@/components/today/day-plan";
+import { isPullable, pausedText, stepsLabel, stepsProgress } from "@/lib/scheduler/follow-up";
 import { Button } from "@/components/ui/button";
 import { getAppContext } from "@/lib/app-context";
 import { areaViewOf, toAreaView } from "@/lib/calendar/views";
@@ -36,6 +37,8 @@ function toView(t: Task, projects: Map<string, string>): PlanTaskView {
     projectName: t.projectId ? (projects.get(t.projectId) ?? null) : null,
     deadline: t.deadlineAt ? localPartsOf(t.deadlineAt).date : null,
     priority: t.priority,
+    paused: pausedText(t),
+    stepsText: stepsLabel(stepsProgress(t.steps)) || undefined,
   };
 }
 
@@ -91,7 +94,7 @@ export default async function PlanejamentoPage({ searchParams }: { searchParams:
 
   const inWeek = new Set(planned.planned.map((t) => t.id));
   const queueViews = queue
-    .filter((t) => !inWeek.has(t.id) && (t.plannedFor === null || t.plannedFor < week[0]!))
+    .filter((t) => !inWeek.has(t.id) && (t.plannedFor === null || t.plannedFor < week[0]!) && isPullable(t))
     .sort(compareTasks)
     .map((t) => toView(t, projectName));
 
