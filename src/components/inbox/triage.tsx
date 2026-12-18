@@ -20,8 +20,10 @@ const HINT: Record<TriageKind, string> = {
   tarefa: "Algo concreto para fazer.",
   projeto: "Algo maior, com várias etapas e um fim.",
   ideia: "Algo para guardar e pensar depois.",
+  nota: "Texto para consultar depois (vai para Notas).",
   lembrete: "Algo para lembrar numa data.",
   compra: "Vai para a lista de compras.",
+  arquivar: "Guardar só como registro, sem ação.",
   descartar: "Não precisa ficar guardado.",
 };
 
@@ -42,11 +44,11 @@ function Fields({ kind, item, areas, projects, onDone }: { kind: TriageKind; ite
     start(async () => {
       const base = { itemId: item.id };
       const input =
-        kind === "descartar"
+        kind === "descartar" || kind === "arquivar"
           ? { ...base, type: kind }
           : kind === "compra"
             ? { ...base, type: kind, title }
-            : kind === "ideia"
+            : kind === "ideia" || kind === "nota"
               ? { ...base, type: kind, title, areaId }
               : kind === "lembrete"
                 ? { ...base, type: kind, title, remindOn, remindAt: remindAt || null }
@@ -69,10 +71,12 @@ function Fields({ kind, item, areas, projects, onDone }: { kind: TriageKind; ite
       } else toast.error(r.error ?? "Não foi possível concluir.");
     });
 
-  if (kind === "descartar") {
+  if (kind === "descartar" || kind === "arquivar") {
     return (
       <div className="flex gap-2">
-        <Button onClick={submit} disabled={pending} variant="destructive">Descartar</Button>
+        <Button onClick={submit} disabled={pending} variant={kind === "descartar" ? "destructive" : "default"}>
+          {kind === "descartar" ? "Descartar" : "Arquivar"}
+        </Button>
       </div>
     );
   }
@@ -89,7 +93,7 @@ function Fields({ kind, item, areas, projects, onDone }: { kind: TriageKind; ite
         <Label htmlFor="tri-titulo">{kind === "projeto" ? "Nome do projeto" : "Título"}</Label>
         <Input id="tri-titulo" value={title} maxLength={kind === "projeto" ? 80 : 200} onChange={(e) => setTitle(e.target.value)} />
       </div>
-      {(kind === "tarefa" || kind === "ideia" || kind === "projeto") && (
+      {(kind === "tarefa" || kind === "ideia" || kind === "nota" || kind === "projeto") && (
         <div className="grid gap-1.5">
           <Label>Qual área?</Label>
           <AreaSelect areas={areas} value={areaId} onChange={setAreaId} />
@@ -196,7 +200,7 @@ export function Triage({ items, areas, projects }: { items: InboxItem[]; areas: 
         <p className="mt-2 font-serif text-2xl leading-snug break-words">{current.text}</p>
         <div className="mt-5 grid gap-2">
           <h2 className="text-lg">O que é isto?</h2>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {TRIAGE_TYPES.map((t) => (
               <button
                 key={t}

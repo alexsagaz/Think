@@ -8,8 +8,8 @@ import { createClient } from "@/lib/supabase/server";
  */
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
-  const rawNext = searchParams.get("next") ?? "/hoje";
-  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/hoje";
+  const rawNext = searchParams.get("next") ?? "/visao-geral";
+  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/visao-geral";
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
   const code = searchParams.get("code");

@@ -2,8 +2,8 @@
 
 import { z } from "zod";
 import { runAction } from "@/lib/actions/run";
+import { triageSchema, type TriageInput } from "@/lib/capture/triage";
 import {
-  addIdea,
   addInbox,
   addReminder,
   addShopping,
@@ -11,7 +11,7 @@ import {
   createArea,
   createProject,
   deleteReminder,
-  setIdeaStatus,
+  restoreInbox,
   setReminderDone,
   setShoppingDone,
   triage,
@@ -19,7 +19,7 @@ import {
   updateProject,
 } from "@/lib/db/capture";
 import { PROJECT_STATUSES } from "@/lib/db/schemas";
-import { AREA_COLORS } from "@/lib/scheduler/types";
+import { isValidColor } from "@/lib/colors";
 import type { ActionResult } from "./action-types";
 
 const text = (max: number) => z.string().trim().min(1, "Escreva algo.").max(max);
@@ -52,12 +52,12 @@ export async function addInboxAction(input: { text: string }): Promise<ActionRes
   });
 }
 
-import { triageSchema, type TriageInput } from "@/lib/capture/triage";
-
 const TRIAGE_MSG: Record<string, string> = {
   descartar: "Descartado.",
+  arquivar: "Arquivado. Fica no fim da Caixa de entrada.",
   compra: "Foi para a lista de compras.",
-  ideia: "Guardado nas ideias.",
+  ideia: "Guardado nas notas, como ideia.",
+  nota: "Guardado nas notas.",
   lembrete: "Lembrete criado.",
   tarefa: "Virou tarefa.",
   projeto: "Projeto criado.",
@@ -70,13 +70,22 @@ export async function triageAction(input: TriageInput): Promise<ActionResult> {
   return runAction(async ({ db }) => {
     const data: Record<string, unknown> = {};
     if ("title" in v && v.title) data.title = v.title;
-    if (v.type === "ideia") data.area_id = v.areaId;
+    if (v.type === "ideia" || v.type === "nota") data.area_id = v.areaId;
     if (v.type === "lembrete") Object.assign(data, { remind_on: v.remindOn, remind_at: v.remindAt });
     if (v.type === "tarefa")
       Object.assign(data, { area_id: v.areaId, project_id: v.projectId, estimated_min: v.estimatedMin, energy_level: v.energyLevel, deadline: v.deadline });
     if (v.type === "projeto") Object.assign(data, { area_id: v.areaId, goal: v.goal, steps: v.steps.filter(Boolean) });
     await triage(db, v.itemId, v.type, data);
     return { ok: true, message: TRIAGE_MSG[v.type] };
+  });
+}
+
+export async function restoreInboxAction(input: { id: string }): Promise<ActionResult> {
+  const p = z.object({ id: z.uuid() }).safeParse(input);
+  if (!p.success) return { ok: false, error: "Pedido inválido." };
+  return runAction(async ({ db }) => {
+    await restoreInbox(db, p.data.id);
+    return { ok: true, message: "Voltou para a triagem." };
   });
 }
 
@@ -98,32 +107,23 @@ export async function updateProjectAction(input: {
   goal?: string | null;
   notes?: string | null;
   status: string;
+  color?: string | null;
 }): Promise<ActionResult> {
   const p = z
-    .object({ id: z.uuid(), name: text(80), areaId: z.uuid().nullable(), goal: optText(500), notes: optText(4000), status: z.enum(PROJECT_STATUSES) })
+    .object({
+      id: z.uuid(),
+      name: text(80),
+      areaId: z.uuid().nullable(),
+      goal: optText(500),
+      notes: optText(4000),
+      status: z.enum(PROJECT_STATUSES),
+      color: z.string().refine(isValidColor, "Cor inválida.").nullable().optional(),
+    })
     .safeParse(input);
   if (!p.success) return { ok: false, error: first(p.error) };
   return runAction(async ({ db }) => {
     await updateProject(db, p.data.id, p.data);
     return { ok: true, message: "Projeto salvo." };
-  });
-}
-
-export async function addIdeaAction(input: { title: string; areaId: string | null; notes?: string | null }): Promise<ActionResult> {
-  const p = z.object({ title: text(300), areaId: z.uuid().nullable(), notes: optText(4000) }).safeParse(input);
-  if (!p.success) return { ok: false, error: first(p.error) };
-  return runAction(async ({ db }) => {
-    await addIdea(db, p.data);
-    return { ok: true, message: "Ideia guardada." };
-  });
-}
-
-export async function setIdeaStatusAction(input: { id: string; status: "virou_tarefa" | "virou_projeto" | "arquivada" }): Promise<ActionResult> {
-  const p = z.object({ id: z.uuid(), status: z.enum(["virou_tarefa", "virou_projeto", "arquivada"]) }).safeParse(input);
-  if (!p.success) return { ok: false, error: "Pedido inválido." };
-  return runAction(async ({ db }) => {
-    await setIdeaStatus(db, p.data.id, p.data.status);
-    return { ok: true, message: p.data.status === "arquivada" ? "Ideia arquivada." : "Ideia atualizada." };
   });
 }
 
@@ -181,7 +181,7 @@ export async function deleteReminderAction(input: { id: string }): Promise<Actio
 
 const areaInput = z.object({
   name: text(60),
-  color: z.enum(AREA_COLORS),
+  color: z.string().refine(isValidColor, "Cor inválida."),
   icon: optText(8),
 });
 

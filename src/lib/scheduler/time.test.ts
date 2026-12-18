@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  localPartsOf,
   endsAfterStart,
   formatHHMM,
   isoWeekday,
@@ -92,5 +93,12 @@ describe("fuso America/Sao_Paulo", () => {
   it("converte data + horário local em instante absoluto", () => {
     expect(zonedInstant("2026-11-24", 570).toISOString()).toBe("2026-11-24T12:30:00.000Z");
     expect(zonedInstant("2026-11-24", 1440).toISOString()).toBe("2026-11-25T03:00:00.000Z");
+  });
+});
+
+describe("prazo gravado às 23:59 de São Paulo e lido em UTC", () => {
+  it("volta para a data local certa (não o dia seguinte)", () => {
+    // O banco devolve timestamptz em UTC: 06/12 23:59 −03:00 chega como 07/12 02:59 +00:00.
+    expect(localPartsOf("2026-12-07T02:59:00+00:00").date).toBe("2026-12-06");
   });
 });

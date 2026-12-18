@@ -7,6 +7,7 @@ const act = (over: Partial<RecurringActivity>): RecurringActivity => ({
   id: "x",
   title: "X",
   theme: "casa",
+  preferredTime: null,
   kind: "remanejavel_semana",
   weekdays: [1],
   timesPerWeek: 1,

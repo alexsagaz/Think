@@ -1,5 +1,6 @@
 "use client";
 
+import { useNowMinutes } from "@/lib/client/use-now";
 import {
   DndContext,
   MouseSensor,
@@ -44,7 +45,7 @@ import { BlockDayDialog } from "@/components/day/block-day-dialog";
 import { OutcomeControl } from "@/components/day/outcome-control";
 import type { BlockPlanView, ItemView } from "@/components/day/types";
 import { BlockDialog } from "./block-dialog";
-import { blockClasses, KIND_ICON } from "./block-style";
+import { blockClasses, blockStyle, KIND_ICON } from "./block-style";
 import { ConflictList } from "./conflict-list";
 import type { AreaView, BlockView, DayColumnView, NewBlockDraft, ProfileView } from "./types";
 
@@ -56,7 +57,8 @@ interface PendingMove {
   weekday: Weekday;
   start: number;
   end: number;
-  stage: "scope" | "conflict";
+  /** "salvando": a janela fecha e o bloco fica no lugar novo enquanto o servidor confirma (decisão 53). */
+  stage: "scope" | "conflict" | "salvando";
   scope: "perfil" | "dia";
   conflicts: ConflictView[];
 }
@@ -70,7 +72,9 @@ export interface TimeGridProps {
   nowMinutes: number | null;
 }
 
-export function TimeGrid({ days, profiles, areas, mode, nowMinutes }: TimeGridProps) {
+export function TimeGrid({ days, profiles, areas, mode, nowMinutes: initialNow }: TimeGridProps) {
+  const liveNow = useNowMinutes(initialNow ?? 0);
+  const nowMinutes = initialNow === null ? null : liveNow;
   const pxPerMin = mode === "dia" ? 1.6 : 1.3;
   const allBlocks = days.flatMap((d) => d.blocks);
   const rangeStart = Math.min(6 * 60, ...allBlocks.map((b) => Math.floor(b.start / 60) * 60));
@@ -92,6 +96,7 @@ export function TimeGrid({ days, profiles, areas, mode, nowMinutes }: TimeGridPr
   }, [pxPerMin]);
 
   const save = (move: PendingMove, scope: "perfil" | "dia", force: boolean) => {
+    setPending({ ...move, stage: "salvando", scope });
     startSaving(async () => {
       const result = await moveBlockAction(
         { blockId: move.block.id, weekday: move.weekday, start: formatHHMM(move.start), end: formatHHMM(move.end), scope },
@@ -462,6 +467,7 @@ function DraggableBlock({ plan, id, block, weekday, top, height, leftPct, widthP
         "cursor-grab active:cursor-grabbing",
       )}
       style={{
+        ...blockStyle(block.kind, block.area?.color ?? null),
         top,
         height,
         left: `calc(${leftPct}% + 2px)`,

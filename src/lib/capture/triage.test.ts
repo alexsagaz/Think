@@ -23,6 +23,13 @@ describe("triagem: cada tipo exige os campos certos", () => {
     expect(triageSchema.safeParse({ type: "projeto", itemId: id, areaId: null, steps: Array(11).fill("x") }).success).toBe(false);
   });
 
+  it("nota, ideia e arquivar (decisão 75)", () => {
+    expect(triageSchema.safeParse({ type: "nota", itemId: id, title: "Leitura", areaId: null }).success).toBe(true);
+    expect(triageSchema.safeParse({ type: "ideia", itemId: id, title: "x".repeat(201), areaId: null }).success).toBe(false);
+    expect(triageSchema.safeParse({ type: "arquivar", itemId: id }).success).toBe(true);
+    expect(triageSchema.safeParse({ type: "arquivar", itemId: "nao-e-uuid" }).success).toBe(false);
+  });
+
   it("tipo desconhecido é rejeitado", () => {
     expect(triageSchema.safeParse({ type: "outro", itemId: id }).success).toBe(false);
   });

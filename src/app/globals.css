@@ -29,52 +29,67 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
-  /* Cores das áreas: terrosas e suaves, usadas só em detalhes (ponto, fio). */
-  --color-tema-conteudo: oklch(0.55 0.08 330);
-  --color-tema-artesanato: oklch(0.58 0.1 45);
-  --color-tema-edicao: oklch(0.52 0.07 255);
-  --color-tema-hobby: oklch(0.58 0.07 135);
-  --color-tema-estudos: oklch(0.52 0.06 205);
-  --color-tema-casa: oklch(0.66 0.09 80);
-  --color-tema-pessoal: oklch(0.58 0.08 15);
-  --color-area-terracota: oklch(0.58 0.1 45);
-  --color-area-salvia: oklch(0.6 0.06 150);
-  --color-area-ocre: oklch(0.66 0.09 80);
-  --color-area-ameixa: oklch(0.5 0.08 330);
-  --color-area-ardosia: oklch(0.52 0.06 255);
-  --color-area-petroleo: oklch(0.52 0.06 205);
-  --color-area-rosa: oklch(0.63 0.08 10);
-  --color-area-areia: oklch(0.7 0.05 70);
-  --color-area-musgo: oklch(0.55 0.07 120);
+  /* Paleta do Personal OS (decisão 66). Cores claras são fundo; texto fica em tinta. */
+  --color-creme: #FFF4DE;
+  --color-algodao: #FFC8D7;
+  --color-chiclete: #FB78A5;
+  --color-framboesa: #E0245E;
+  --color-amarelo: #FFC21A;
+  --color-laranja: #FF7F1F;
+  --color-oliva: #7A840B;
+  --color-broto: #BAC841;
+  --color-oliva-profundo: #2B3A0E;
+  --color-soft: var(--soft);
+  --color-side: var(--side);
+
+  /* Cores das áreas (nomes mantidos no banco), agora na paleta nova. */
+  --color-tema-conteudo: #FB78A5;
+  --color-tema-artesanato: #FF7F1F;
+  --color-tema-edicao: #7A840B;
+  --color-tema-hobby: #BAC841;
+  --color-tema-estudos: #2B3A0E;
+  --color-tema-casa: #FFC21A;
+  --color-tema-pessoal: #FFC8D7;
+  --color-area-terracota: #FF7F1F;
+  --color-area-salvia: #BAC841;
+  --color-area-ocre: #FFC21A;
+  --color-area-ameixa: #E0245E;
+  --color-area-ardosia: #2B3A0E;
+  --color-area-petroleo: #7A840B;
+  --color-area-rosa: #FB78A5;
+  --color-area-areia: #FFC8D7;
+  --color-area-musgo: #A3AE2C;
   --color-paper: var(--paper);
   --color-ink: var(--ink);
   --color-rule: var(--rule);
 }
 
 :root {
-  --radius: 0.5rem;
-  /* Caderno de ateliê: papel quente, tinta escura, linhas finas. */
-  --paper: oklch(0.965 0.014 85);
-  --ink: oklch(0.27 0.02 55);
-  --rule: oklch(0.84 0.02 75);
+  --radius: 1rem;
+  /* Personal OS: creme, tinta oliva profundo, cartões claros e arredondados. */
+  --paper: #FFF4DE;
+  --ink: #2B3A0E;
+  --rule: #EBDDB9;
+  --soft: #FBE9C6;
+  --side: #2B3A0E;
   --background: var(--paper);
   --foreground: var(--ink);
-  --card: oklch(0.985 0.008 85);
+  --card: #FFFBF3;
   --card-foreground: var(--ink);
-  --popover: oklch(0.985 0.008 85);
+  --popover: #FFFBF3;
   --popover-foreground: var(--ink);
-  --primary: oklch(0.33 0.03 50);
-  --primary-foreground: oklch(0.97 0.012 85);
-  --secondary: oklch(0.93 0.015 80);
+  --primary: #2B3A0E;
+  --primary-foreground: #FFF4DE;
+  --secondary: var(--soft);
   --secondary-foreground: var(--ink);
-  --muted: oklch(0.93 0.015 80);
-  --muted-foreground: oklch(0.5 0.02 60);
-  --accent: oklch(0.92 0.02 80);
+  --muted: var(--soft);
+  --muted-foreground: #57642F;
+  --accent: var(--soft);
   --accent-foreground: var(--ink);
-  --destructive: oklch(0.55 0.15 30);
+  --destructive: #C0143F;
   --border: var(--rule);
-  --input: oklch(0.82 0.02 75);
-  --ring: oklch(0.55 0.04 60);
+  --input: #E2CFA3;
+  --ring: #E0245E;
 }
 
 .dark {
@@ -105,8 +120,8 @@
   [data-slot="dialog-title"],
   [data-slot="card-title"] {
     font-family: var(--font-serif);
-    font-weight: 500;
-    letter-spacing: -0.01em;
+    font-weight: 800;
+    letter-spacing: -0.02em;
   }
   * {
     @apply border-border outline-ring/50;
@@ -125,3 +140,41 @@
     background-image: repeating-linear-gradient(to bottom, transparent 0 27px, color-mix(in oklch, var(--rule) 45%, transparent) 27px 28px);
   }
 }
+
+/* Marcação de concluído: o círculo "floresce" (Personal OS, decisão 66). */
+@keyframes bloom {
+  0% { transform: scale(0.7); }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [class*="animate-[bloom"] { animation: none !important; }
+}
+
+/* Texto das notas em Markdown (decisão 75). Sem plugin de tipografia: só o necessário. */
+.md {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.md > * + * { margin-top: 0.75em; }
+.md h1, .md h2, .md h3, .md h4 { font-weight: 800; line-height: 1.25; margin-top: 1.2em; }
+.md h1 { font-size: 1.6rem; }
+.md h2 { font-size: 1.3rem; }
+.md h3 { font-size: 1.1rem; }
+.md > :first-child { margin-top: 0; }
+.md a { text-decoration: underline; text-underline-offset: 2px; text-decoration-color: #E0245E; }
+.md ul { list-style: disc; padding-left: 1.4em; }
+.md ol { list-style: decimal; padding-left: 1.4em; }
+.md li + li { margin-top: 0.25em; }
+.md li > ul, .md li > ol { margin-top: 0.25em; }
+.md li.task-list-item { list-style: none; }
+.md li.task-list-item > input[type="checkbox"] { margin-left: -1.3em; margin-right: 0.4em; accent-color: #E0245E; }
+.md blockquote { border-left: 3px solid #FB78A5; padding-left: 0.9em; color: var(--muted-foreground); }
+.md code { background: var(--soft); border-radius: 0.3em; padding: 0.1em 0.35em; font-size: 0.9em; }
+.md pre { background: var(--soft); border-radius: 0.75rem; padding: 0.8em 1em; overflow-x: auto; }
+.md pre code { background: none; padding: 0; }
+.md hr { border: 0; border-top: 1px dotted var(--rule); }
+.md table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; font-size: 0.92em; }
+.md th, .md td { border: 1px solid var(--rule); padding: 0.3em 0.6em; text-align: left; }
+.md th { background: var(--soft); }
+.md img { max-width: 100%; border-radius: 0.75rem; }

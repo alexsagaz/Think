@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, MoreHorizontal } from "lucide-react";
-import { useState, useTransition } from "react";
+import { startTransition, useOptimistic, useState } from "react";
 import { toast } from "sonner";
 import { markBlockAction, registerExecutionAction } from "@/app/(app)/day-actions";
 import { Button } from "@/components/ui/button";
@@ -21,31 +21,42 @@ const STATUS_STYLE: Record<ItemStatus, string> = {
   nao_iniciado: "bg-stone-100 text-stone-700 border-stone-200",
 };
 
+const OUTCOME_TO_STATUS: Record<Outcome, ItemStatus> = {
+  concluida: "concluido",
+  parcial: "parcial",
+  adiada: "adiado",
+  cancelada: "cancelado",
+  nao_iniciada: "nao_iniciado",
+};
+
 /** Registro rápido do que aconteceu (não punitivo: parcial é avanço, cancelar não é falha). */
-export function OutcomeControl({ target, status, compact = false }: { target: OutcomeTarget; status: ItemStatus | null; compact?: boolean }) {
+export function OutcomeControl({ target, status: serverStatus, compact = false }: { target: OutcomeTarget; status: ItemStatus | null; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [minutes, setMinutes] = useState("");
-  const [pending, start] = useTransition();
+  // Resposta imediata: o novo status aparece na hora; o servidor confirma depois (decisão 53).
+  const [status, setOptimisticStatus] = useOptimistic(serverStatus);
+  const [pending, setPending] = useOptimistic(false);
 
   const record = (outcome: Outcome) => {
     const actualMin = minutes ? Number(minutes) : null;
-    start(async () => {
+    setOpen(false);
+    setMinutes("");
+    startTransition(async () => {
+      setOptimisticStatus(OUTCOME_TO_STATUS[outcome]);
+      setPending(true);
       const result =
         target.kind === "item"
           ? await registerExecutionAction({ itemId: target.itemId, outcome, actualMin })
           : await markBlockAction({ blockId: target.blockId, date: target.date, outcome, actualMin });
-      if (result.ok) {
-        toast.success(result.message ?? "Registrado.");
-        setOpen(false);
-        setMinutes("");
-      } else toast.error(result.error ?? "Não foi possível registrar.");
+      if (result.ok) toast.success(result.message ?? "Registrado.");
+      else toast.error(result.error ?? "Não foi possível registrar. A tela voltou ao estado anterior.");
     });
   };
 
   if (status && status !== "planejado" && !open) {
     return (
       <span className="flex items-center gap-1">
-        <span className={cn("rounded border px-1.5 py-0.5 text-xs", STATUS_STYLE[status])}>{ITEM_STATUS_LABEL[status]}</span>
+        <span className={cn("rounded border px-1.5 py-0.5 text-xs", STATUS_STYLE[status], pending && "opacity-70")} aria-busy={pending}>{ITEM_STATUS_LABEL[status]}</span>
         <button type="button" className="text-xs text-muted-foreground underline underline-offset-2" onClick={() => setOpen(true)}>
           alterar
         </button>

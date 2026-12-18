@@ -2,6 +2,7 @@
  * Tipos de domínio compartilhados pelas regras puras de agendamento.
  * Sem dependências de rede, banco ou IA.
  */
+import type { FollowUpStatus, TaskDep, TaskStep } from "./follow-up";
 
 /** Dia da semana ISO: 1 = segunda … 7 = domingo. */
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
@@ -28,9 +29,11 @@ export const THEMES = [
 export type Theme = (typeof THEMES)[number];
 
 /** Energia: 1 = muito baixa … 5 = muito alta. */
-/** Cores disponíveis para as áreas (paleta terrosa do caderno). */
-export const AREA_COLORS = ["terracota", "salvia", "ocre", "ameixa", "ardosia", "petroleo", "rosa", "areia", "musgo"] as const;
-export type AreaColor = (typeof AREA_COLORS)[number];
+/**
+ * Cor de área ou projeto (decisão 79): nome da paleta (`src/lib/colors.ts`)
+ * ou personalizada no formato #rrggbb. Validada por `isValidColor`.
+ */
+export type AreaColor = string;
 
 /** Área da vida (etiqueta editável): Casa, Estudos, You Bloom… */
 export interface Area {
@@ -42,6 +45,8 @@ export interface Area {
   archived: boolean;
   hiddenInStats: boolean;
   legacyTheme: string | null;
+  /** Área-mãe, quando é subárea (decisão 81). */
+  parentId: string | null;
 }
 
 export const ENERGY_LEVELS = [1, 2, 3, 4, 5] as const;
@@ -108,6 +113,8 @@ export interface RecurringActivity {
   notes: string | null;
   active: boolean;
   areaId: string | null;
+  /** Horário padrão "HH:MM" (decisão 78), opcional. */
+  preferredTime: string | null;
 }
 
 export interface UserPreferences {
@@ -120,7 +127,7 @@ export interface UserPreferences {
 
 // ---------- Fase 2A: camada por data, tarefas e execução ----------
 
-export const ITEM_SOURCES = ["rotina", "tarefa", "recorrencia", "externo"] as const;
+export const ITEM_SOURCES = ["rotina", "tarefa", "recorrencia", "externo", "compromisso"] as const;
 export type ItemSource = (typeof ITEM_SOURCES)[number];
 
 export const ITEM_STATUSES = ["planejado", "concluido", "parcial", "adiado", "cancelado", "nao_iniciado"] as const;
@@ -172,6 +179,29 @@ export interface Task {
   queuedAt: string;
   /** Minutos já feitos (soma das sessões). */
   doneMin: number;
+  /** Plano do dia (decisão 70): data em que a usuária quer fazer, com horário opcional (HH:MM). */
+  plannedFor: string | null;
+  plannedTime: string | null;
+  planPosition: number;
+  completedAt: string | null;
+  /** Acompanhamento (decisão 83): situação, separada do estado de planejamento. */
+  followUpStatus: FollowUpStatus;
+  /** Aguardando: quem, desde quando e quando cobrar. */
+  waitingFor: string | null;
+  waitingSince: string | null;
+  followUpOn: string | null;
+  blockedReason: string | null;
+  /** Planejamento (opcionais). */
+  nextAction: string | null;
+  doneCriteria: string | null;
+  waitDays: number | null;
+  startOn: string | null;
+  /** Etapas, na ordem. */
+  steps: TaskStep[];
+  /** Tarefas das quais esta depende (Fase 2). */
+  dependsOn: TaskDep[];
+  /** Quando a última dependência foi resolvida (aviso "Liberada"). */
+  releasedAt: string | null;
 }
 
 export const OCCURRENCE_STATUSES = [
@@ -191,4 +221,6 @@ export interface Occurrence {
   originalDate: string;
   plannedDate: string;
   status: OccurrenceStatus;
+  /** Horário só deste dia "HH:MM" (decisão 78). */
+  plannedTime: string | null;
 }

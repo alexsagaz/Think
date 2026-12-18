@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ENERGY_LABEL, formatLongDate, formatMinutes, THEME_LABEL } from "@/lib/labels";
-import { formatHHMM } from "@/lib/scheduler/time";
+import { formatHHMM, localPartsOf } from "@/lib/scheduler/time";
 import type { ChecklistStep } from "@/lib/scheduler/types";
 import { OutcomeControl } from "./outcome-control";
 import type { BlockPlanView, TaskView } from "./types";
@@ -20,7 +20,7 @@ function TaskLine({ t }: { t: TaskView }) {
     <span className="min-w-0">
       <span className="block truncate font-medium">{t.title}</span>
       <span className="block truncate text-xs text-muted-foreground">
-        {[t.estimatedMin ? formatMinutes(t.estimatedMin) : null, t.energyLevel ? `energia ${ENERGY_LABEL[t.energyLevel].toLowerCase()}` : null, t.projectName, t.deadlineAt ? `prazo ${t.deadlineAt.slice(8, 10)}/${t.deadlineAt.slice(5, 7)}` : null]
+        {[t.estimatedMin ? formatMinutes(t.estimatedMin) : null, t.energyLevel ? `energia ${ENERGY_LABEL[t.energyLevel].toLowerCase()}` : null, t.projectName, t.deadlineAt ? `prazo ${localPartsOf(t.deadlineAt).date.slice(8, 10)}/${localPartsOf(t.deadlineAt).date.slice(5, 7)}` : null]
           .filter(Boolean)
           .join(" · ")}
       </span>

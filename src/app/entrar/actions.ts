@@ -44,7 +44,7 @@ function authMessage(error: AuthError): string {
 /** Só aceita caminhos internos (evita redirecionamento para outros sites). */
 function safeNext(value: FormDataEntryValue | null): string {
   const next = typeof value === "string" ? value : "";
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/hoje";
+  return next.startsWith("/") && !next.startsWith("//") ? next : "/visao-geral";
 }
 
 function parseCredentials(formData: FormData) {
@@ -75,7 +75,7 @@ export async function signUpAction(_prev: AuthFormState, formData: FormData): Pr
     options: { emailRedirectTo: origin ? `${origin}/auth/confirm?next=/hoje` : undefined },
   });
   if (error) return { error: authMessage(error) };
-  if (data.session) redirect("/hoje");
+  if (data.session) redirect("/visao-geral");
   return { info: `Conta criada. Enviamos um link de confirmação para ${parsed.data.email}.` };
 }
 

@@ -1,4 +1,4 @@
-/** Captura e listas: caixa de entrada, ideias, compras, lembretes, projetos e áreas. */
+/** Captura e listas: caixa de entrada, compras, lembretes, projetos e áreas (ideias viraram notas, decisão 75). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { AreaColor } from "@/lib/scheduler/types";
@@ -32,54 +32,29 @@ export async function countInbox(db: SupabaseClient): Promise<number> {
   return count ?? 0;
 }
 
+/** Itens arquivados na triagem (decisão 75): ficam visíveis e podem voltar. */
+export async function listArchivedInbox(db: SupabaseClient, limit = 50): Promise<InboxItem[]> {
+  const { data, error } = await db.from("inbox_items").select("id, text, created_at").eq("status", "arquivada").order("triaged_at", { ascending: false }).limit(limit);
+  if (error) throw toDbError("Carregar arquivados", error);
+  return parse(z.object({ id: z.uuid(), text: z.string(), created_at: z.string() }).transform((r) => ({ id: r.id, text: r.text, createdAt: r.created_at })), data, "Carregar arquivados");
+}
+
+export async function restoreInbox(db: SupabaseClient, id: string): Promise<void> {
+  const { error } = await db.from("inbox_items").update({ status: "nova", triaged_at: null }).eq("id", id).eq("status", "arquivada");
+  if (error) throw toDbError("Devolver para a caixa", error);
+}
+
 export async function addInbox(db: SupabaseClient, text: string): Promise<string> {
   const { data, error } = await db.from("inbox_items").insert({ text }).select("id").single();
   if (error) throw toDbError("Guardar na caixa de entrada", error);
   return idOf(data);
 }
 
-export type TriageType = "tarefa" | "projeto" | "ideia" | "lembrete" | "compra" | "descartar";
+export type TriageType = "tarefa" | "projeto" | "ideia" | "nota" | "lembrete" | "compra" | "arquivar" | "descartar";
 
 export async function triage(db: SupabaseClient, itemId: string, type: TriageType, data: Record<string, unknown>): Promise<void> {
   const { error } = await db.rpc("triar_item", { p_item_id: itemId, p_type: type, p_data: data });
   if (error) throw toDbError("Triar", error);
-}
-
-// ---------- Ideias ----------
-
-export interface Idea {
-  id: string;
-  title: string;
-  notes: string | null;
-  areaId: string | null;
-  createdAt: string;
-}
-
-export async function listIdeas(db: SupabaseClient): Promise<Idea[]> {
-  const { data, error } = await db.from("ideas").select("id, title, notes, area_id, created_at").eq("status", "aberta").order("created_at", { ascending: false });
-  if (error) throw toDbError("Carregar ideias", error);
-  return parse(
-    z.object({ id: z.uuid(), title: z.string(), notes: z.string().nullable(), area_id: z.uuid().nullable(), created_at: z.string() }).transform((r) => ({
-      id: r.id,
-      title: r.title,
-      notes: r.notes,
-      areaId: r.area_id,
-      createdAt: r.created_at,
-    })),
-    data,
-    "Carregar ideias",
-  );
-}
-
-export async function addIdea(db: SupabaseClient, p: { title: string; areaId: string | null; notes: string | null }): Promise<string> {
-  const { data, error } = await db.from("ideas").insert({ title: p.title, area_id: p.areaId, notes: p.notes }).select("id").single();
-  if (error) throw toDbError("Guardar ideia", error);
-  return idOf(data);
-}
-
-export async function setIdeaStatus(db: SupabaseClient, id: string, status: "virou_tarefa" | "virou_projeto" | "arquivada"): Promise<void> {
-  const { error } = await db.from("ideas").update({ status }).eq("id", id);
-  if (error) throw toDbError("Atualizar ideia", error);
 }
 
 // ---------- Compras ----------
@@ -161,12 +136,20 @@ export async function createProject(db: SupabaseClient, p: { name: string; areaI
 export async function updateProject(
   db: SupabaseClient,
   id: string,
-  p: { name: string; areaId: string | null; goal: string | null; notes: string | null; status: ProjectStatus },
+  p: { name: string; areaId: string | null; goal: string | null; notes: string | null; status: ProjectStatus; color?: string | null },
 ): Promise<void> {
   if (!PROJECT_STATUSES.includes(p.status)) throw new DbError("Status inválido.");
   const { error } = await db
     .from("projects")
-    .update({ name: p.name, area_id: p.areaId, goal: p.goal, notes: p.notes, status: p.status, archived: p.status === "concluido" })
+    .update({
+      name: p.name,
+      area_id: p.areaId,
+      goal: p.goal,
+      notes: p.notes,
+      status: p.status,
+      archived: p.status === "concluido",
+      ...(p.color !== undefined ? { color: p.color } : {}),
+    })
     .eq("id", id);
   if (error) throw toDbError("Salvar projeto", error);
 }

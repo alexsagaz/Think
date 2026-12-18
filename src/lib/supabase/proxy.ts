@@ -47,7 +47,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
   if (!signedIn && !isPublic(pathname)) {
     return redirectTo("/entrar", pathname === "/" ? undefined : { proximo: `${pathname}${search}` });
   }
-  if (signedIn && pathname === "/entrar") return redirectTo("/hoje");
+  if (signedIn && pathname === "/entrar") return redirectTo("/visao-geral");
 
   return response;
 }

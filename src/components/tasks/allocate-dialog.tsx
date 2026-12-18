@@ -1,91 +1,69 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { allocateTaskAction, getAllocationOptionsAction, type AllocationOption } from "@/app/(app)/day-actions";
+import { planTaskAction } from "@/app/(app)/today-actions";
 import type { TaskView } from "@/components/day/types";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatMinutes } from "@/lib/labels";
-import { formatHHMM } from "@/lib/scheduler/time";
+import { formatShortDate, WEEKDAY_SHORT } from "@/lib/labels";
+import { addDays, isoWeekday } from "@/lib/scheduler/time";
 
+/**
+ * Planejar a tarefa para um dia (decisão 70), com horário opcional. Substitui o
+ * encaixe em blocos, que saiu com a rotina por capacidade.
+ */
 export function AllocateDialog({ task, today, onClose }: { task: TaskView | null; today: string; onClose: () => void }) {
-  const [date, setDate] = useState(today);
-  const [options, setOptions] = useState<AllocationOption[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<{ blockId: string; warnings: string[] } | null>(null);
+  const [date, setDate] = useState(task?.plannedFor && task.plannedFor >= today ? task.plannedFor : today);
+  const [time, setTime] = useState(task?.plannedTime ?? "");
   const [pending, start] = useTransition();
-
-  useEffect(() => {
-    if (!task) return;
-    setOptions(null);
-    setConfirm(null);
-    getAllocationOptionsAction({ taskId: task.id, date }).then((r) => {
-      if (r.ok) {
-        setOptions(r.data);
-        setError(null);
-      } else setError(r.error);
-    });
-  }, [task, date]);
-
   if (!task) return null;
 
-  const allocate = (blockId: string, force = false) =>
+  const save = (d: string | null) =>
     start(async () => {
-      const r = await allocateTaskAction({ taskId: task.id, blockId, date }, force);
+      const r = await planTaskAction({ taskId: task.id, date: d, time: d && time ? time : null });
       if (r.ok) {
-        toast.success(r.message ?? "Encaixada.");
+        toast.success(r.message ?? "Planejada.");
         onClose();
-      } else if (r.warnings) setConfirm({ blockId, warnings: r.warnings });
-      else toast.error(r.error ?? "Não foi possível encaixar.");
+      } else toast.error(r.error ?? "Não foi possível planejar.");
     });
 
+  const quick = [today, addDays(today, 1), addDays(today, 2)];
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Encaixar “{task.title}”</DialogTitle>
-          <DialogDescription>Escolha o dia e um bloco. Os blocos compatíveis aparecem primeiro.</DialogDescription>
+          <DialogTitle>Planejar “{task.title}”</DialogTitle>
+          <DialogDescription>Escolha o dia. O horário é opcional; a tarefa entra no plano do dia, que respeita a capacidade.</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-1.5">
-          <Label htmlFor="enc-data">Dia</Label>
-          <Input id="enc-data" type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} />
-        </div>
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        {confirm && (
-          <div role="alert" className="rounded-md border border-tema-casa/60 bg-secondary p-2 text-sm text-ink">
-            <p>Esta tarefa {confirm.warnings.join("; ")}.</p>
-            <Button className="mt-2" size="xs" disabled={pending} onClick={() => allocate(confirm.blockId, true)}>
-              Encaixar mesmo assim
+        <div className="flex flex-wrap gap-1.5">
+          {quick.map((d, i) => (
+            <Button key={d} size="sm" variant={date === d ? "default" : "outline"} onClick={() => setDate(d)}>
+              {i === 0 ? "Hoje" : i === 1 ? "Amanhã" : `${WEEKDAY_SHORT[isoWeekday(d)]} ${formatShortDate(d)}`}
             </Button>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor="plan-data">Dia</Label>
+            <Input id="plan-data" type="date" value={date} min={today} onChange={(e) => setDate(e.target.value)} />
           </div>
-        )}
-        {!options ? (
-          <p className="text-sm text-muted-foreground">Carregando blocos…</p>
-        ) : options.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Esse dia não tem blocos que recebem tarefas.</p>
-        ) : (
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-1">
-            {[...options].sort((a, b) => a.issues.length - b.issues.length || a.start - b.start).map((o) => (
-              <li key={o.blockId} className="flex items-center gap-2 rounded-md border px-2 py-1.5 text-sm">
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">{o.title}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {formatHHMM(o.start)}–{formatHHMM(o.end)} · {formatMinutes(o.freeMinutes)} livres
-                  </span>
-                  {o.issues.length > 0 && <span className="block text-xs text-muted-foreground italic">{o.issues.join("; ")}</span>}
-                </span>
-                <Button className="ml-auto" size="xs" variant={o.issues.length ? "ghost" : "outline"} disabled={pending} onClick={() => allocate(o.blockId)}>
-                  Encaixar
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>Fechar</Button>
+          <div className="grid gap-1.5">
+            <Label htmlFor="plan-hora">Horário (opcional)</Label>
+            <Input id="plan-hora" type="time" step={300} value={time} onChange={(e) => setTime(e.target.value)} />
+          </div>
+        </div>
+        <DialogFooter className="gap-2">
+          {task.plannedFor && (
+            <Button variant="ghost" disabled={pending} onClick={() => save(null)}>
+              Tirar do plano
+            </Button>
+          )}
+          <Button disabled={pending || !date} onClick={() => save(date)}>
+            Planejar
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

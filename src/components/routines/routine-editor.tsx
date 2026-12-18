@@ -24,13 +24,27 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ENERGY_LABEL, formatWeekdayList, KIND_LABEL, THEME_LABEL } from "@/lib/labels";
 import { formatHHMM } from "@/lib/scheduler/time";
 import { cn } from "@/lib/utils";
+import { useOptimisticList } from "@/lib/client/use-optimistic-list";
 
-export function RoutineEditor({ profiles, blocks, areas }: { profiles: ProfileView[]; blocks: BlockView[]; areas: AreaView[] }) {
+export function RoutineEditor({ profiles, blocks: serverBlocks, areas }: { profiles: ProfileView[]; blocks: BlockView[]; areas: AreaView[] }) {
   const [dialog, setDialog] = useState<{ block: BlockView | null; draft: NewBlockDraft | null } | null>(null);
   const [activation, setActivation] = useState<{ block: BlockView; conflicts: ConflictView[] } | null>(null);
   const [pending, startTransition] = useTransition();
+  // Ativar/desativar responde na hora (decisão 53). Se houver conflito, a tela volta e pergunta.
+  const { items: blocks, isPending, mutate } = useOptimisticList(serverBlocks);
 
   const toggle = (block: BlockView, active: boolean, force = false) => {
+    if (!force) {
+      mutate({ id: block.id, change: { active } }, async () => {
+        const result = await toggleBlockActiveAction({ blockId: block.id, active }, false);
+        if (!result.ok && result.conflicts) {
+          setActivation({ block, conflicts: result.conflicts });
+          return { ok: true };
+        }
+        return result.ok ? result : { ok: false, error: result.error };
+      });
+      return;
+    }
     startTransition(async () => {
       const result = await toggleBlockActiveAction({ blockId: block.id, active }, force);
       if (result.ok) {
@@ -124,7 +138,7 @@ export function RoutineEditor({ profiles, blocks, areas }: { profiles: ProfileVi
                             <span className="flex items-center gap-1">
                               <Checkbox
                                 checked={block.active}
-                                disabled={pending}
+                                disabled={isPending(block.id)}
                                 onCheckedChange={(c) => toggle(block, c === true)}
                                 aria-label={`Ativo: ${block.title}`}
                                 title={block.active ? "Ativo" : "Desativado"}
