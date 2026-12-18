@@ -344,6 +344,15 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
       - dependência cancelada conta como resolvida;
       - **"Liberada"**: quando a última dependência pendente é concluída (ou cancelada), um gatilho grava `tasks.released_at`. O aviso aparece por 3 dias ou até ela abrir a tarefa (editar ou Foco), o que vier primeiro. Se a dependência for reaberta, o aviso some;
       - situação "bloqueada" passa a aceitar dependência no lugar do motivo: pede motivo **ou** ao menos uma dependência.
+    - **Fase 3, importação por JSON (18/12, ok da usuária para seguir):**
+      - tela "Importar" (botão em Tarefas, rota `/tarefas/importar`): colar o JSON ou escolher um arquivo `.json`, no formato combinado (`projetos` e `tarefas`, campos em português);
+      - coluna nova `import_key` (a `chave` do JSON) em projetos e tarefas, única por conta. Chave que já existe → atualiza; chave nova → cria. Importar o mesmo JSON duas vezes dá "0 criadas";
+      - **prévia antes de gravar**: "vai criar X, atualizar Y, sem mudança Z", com os erros (área, projeto ou dependência que não existe, ciclo, valor fora do permitido). Com erro, nada é gravado; ela corrige o JSON e tenta de novo;
+      - projeto sem chave com o **mesmo nome** de um projeto do JSON é vinculado a ele (o nome já é único por conta). Tarefa sem chave com o **título exato** aparece na prévia com uma caixa "vincular a esta chave", marcada item a item; desmarcada, a importação cria uma tarefa nova;
+      - **nunca apaga**: campos ausentes no JSON não mudam; etapas e dependências só são acrescentadas (etapa com o mesmo título tem a duração atualizada; nenhuma é removida nem desmarcada); a importação não reabre tarefa concluída no app;
+      - **nada entra no plano nem na agenda**: tarefa nova entra na fila; a importação não toca em `planned_for`, horário nem agenda;
+      - a prévia é recalculada no servidor na hora de gravar (não confia no navegador). A gravação é feita em passos e é idempotente: se algo falhar no meio, importar de novo completa sem duplicar;
+      - `aguardando` aceita `null`, um texto (quem) ou `{"quem", "desde", "cobrar_em"}`; `area` e `status` do projeto são comparados pelo nome, sem diferenciar maiúsculas.
 
 ## Lacunas abertas
 

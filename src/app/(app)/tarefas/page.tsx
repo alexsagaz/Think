@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { FileUp } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ProjectList, type ProjectCard } from "@/components/lists/project-list";
 import { ReminderList } from "@/components/lists/reminder-list";
 import { ShoppingList } from "@/components/lists/shopping-list";
 import { TaskList } from "@/components/tasks/task-list";
+import { Button } from "@/components/ui/button";
 import { getAppContext } from "@/lib/app-context";
 import { areaViewOf, toAreaView } from "@/lib/calendar/views";
 import { listReminders, listShopping } from "@/lib/db/capture";
@@ -82,9 +84,18 @@ export default async function TarefasPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="mx-auto grid max-w-4xl grid-cols-[minmax(0,1fr)] gap-4">
-      <div>
-        <h1 className="text-3xl">Tarefas e projetos</h1>
-        <p className="text-sm text-muted-foreground">Tarefas soltas, projetos com fim, compras e lembretes. As ideias estão em Notas.</p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h1 className="text-3xl">Tarefas e projetos</h1>
+          <p className="text-sm text-muted-foreground">Tarefas soltas, projetos com fim, compras e lembretes. As ideias estão em Notas.</p>
+        </div>
+        {(tab === "tarefas" || tab === "projetos") && (
+          <Button asChild size="sm" variant="outline">
+            <Link href="/tarefas/importar">
+              <FileUp /> Importar
+            </Link>
+          </Button>
+        )}
       </div>
       <nav aria-label="Seções" className="flex gap-1 overflow-x-auto border-b">
         {TABS.map((t) => (

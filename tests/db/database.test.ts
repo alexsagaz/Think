@@ -1359,3 +1359,31 @@ describe("Projetos de trabalho, Fase 2 — dependências (decisão 83)", () => {
     }
   });
 });
+
+describe("Projetos de trabalho, Fase 3 — chaves de importação (decisão 83)", () => {
+  it("chave é única por conta, mas duas contas podem usar a mesma", async () => {
+    await asUser(USER_A, async (c) => {
+      await c.query("insert into public.tasks (title, import_key) values ('Importada', 'SONIC-A1')");
+      await c.query("savepoint s");
+      await expectSqlError("23505", () => c.query("insert into public.tasks (title, import_key) values ('Outra', 'SONIC-A1')"));
+      await c.query("rollback to savepoint s");
+      await c.query("insert into public.tasks (title) values ('Sem chave'), ('Sem chave 2')");
+      await c.query("insert into public.projects (name, import_key) values ('Projeto importado F3', 'SONIC-A')");
+    }, { commit: true });
+    await asUser(USER_B, async (c) => {
+      await c.query("insert into public.tasks (title, import_key) values ('Da B', 'SONIC-A1')");
+      await c.query("insert into public.projects (name, import_key) values ('Projeto da B', 'SONIC-A')");
+    });
+  });
+
+  it("o script de desfazer roda", async () => {
+    const down = readFileSync(join(root, "supabase", "rollback", "20261218000002_importacao.down.sql"), "utf8");
+    await db.query("begin");
+    try {
+      await db.query(down);
+      expect((await db.query("select count(*)::int n from information_schema.columns where table_schema = 'public' and column_name = 'import_key'")).rows[0].n).toBe(0);
+    } finally {
+      await db.query("rollback");
+    }
+  });
+});

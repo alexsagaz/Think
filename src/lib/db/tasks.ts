@@ -48,7 +48,7 @@ async function ensureProject(db: SupabaseClient, name: string, areaId: string | 
 
 type ValidTaskInput = z.output<typeof taskInputSchema>;
 
-function deadlineToTimestamp(date: string | null): string | null {
+export function deadlineToTimestamp(date: string | null): string | null {
   // Prazo é uma data: fim do dia em São Paulo (UTC−3).
   return date ? `${date}T23:59:00-03:00` : null;
 }
