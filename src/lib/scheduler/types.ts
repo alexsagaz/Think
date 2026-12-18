@@ -2,7 +2,7 @@
  * Tipos de domínio compartilhados pelas regras puras de agendamento.
  * Sem dependências de rede, banco ou IA.
  */
-import type { FollowUpStatus, TaskStep } from "./follow-up";
+import type { FollowUpStatus, TaskDep, TaskStep } from "./follow-up";
 
 /** Dia da semana ISO: 1 = segunda … 7 = domingo. */
 export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
@@ -198,6 +198,10 @@ export interface Task {
   startOn: string | null;
   /** Etapas, na ordem. */
   steps: TaskStep[];
+  /** Tarefas das quais esta depende (Fase 2). */
+  dependsOn: TaskDep[];
+  /** Quando a última dependência foi resolvida (aviso "Liberada"). */
+  releasedAt: string | null;
 }
 
 export const OCCURRENCE_STATUSES = [

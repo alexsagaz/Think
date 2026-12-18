@@ -1,5 +1,5 @@
 /** Etiqueta discreta da situação (decisão 83). "Não iniciada" e "Concluída" não aparecem: são o normal da aba. */
-import { FOLLOW_UP_LABEL, type FollowUpStatus } from "@/lib/scheduler/follow-up";
+import { dependsLabel, FOLLOW_UP_LABEL, isReleased, pendingDeps, type FollowUpStatus, type TaskDep } from "@/lib/scheduler/follow-up";
 import { formatShortDate } from "@/lib/labels";
 import { cn } from "@/lib/utils";
 
@@ -35,4 +35,30 @@ export function FollowUpBadge({
       {text}
     </span>
   );
+}
+
+/** Dependências (Fase 2): "Depende de: …" enquanto houver pendência; "Liberada" por 3 dias depois. */
+export function DepsBadge({
+  task,
+  className,
+}: {
+  task: { status: string; dependsOn: TaskDep[]; releasedAt: string | null };
+  className?: string;
+}) {
+  if (task.status === "concluida" || task.status === "cancelada") return null;
+  const pending = pendingDeps(task.dependsOn);
+  if (pending.length > 0) {
+    return (
+      <span
+        title={`Depende de: ${pending.map((d) => d.title).join(", ")}`}
+        className={cn("max-w-full truncate rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground", className)}
+      >
+        {dependsLabel(pending)}
+      </span>
+    );
+  }
+  if (isReleased(task, new Date().toISOString())) {
+    return <span className={cn("rounded bg-broto/40 px-1.5 py-0.5 text-xs font-medium text-ink", className)}>Liberada</span>;
+  }
+  return null;
 }

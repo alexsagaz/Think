@@ -4,7 +4,7 @@ import { ChevronDown, Loader2, Plus, Sparkles, Undo2, X } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { suggestTaskAction } from "@/app/(app)/ai-actions";
-import { saveTaskAction } from "@/app/(app)/task-actions";
+import { clearReleasedAction, saveTaskAction } from "@/app/(app)/task-actions";
 import type { TaskView } from "@/components/day/types";
 import type { AreaView } from "@/components/calendar/types";
 import { AreaSelect } from "@/components/areas/area-ui";
@@ -17,7 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import type { Project } from "@/lib/db/schemas";
 import { ENERGY_LABEL, formatMinutes, PRIORITY_LABEL } from "@/lib/labels";
-import { FOLLOW_UP_LABEL, FOLLOW_UP_STATUSES, MAX_STEPS, stepsProgress, type FollowUpStatus } from "@/lib/scheduler/follow-up";
+import { FOLLOW_UP_LABEL, FOLLOW_UP_STATUSES, MAX_DEPS, MAX_STEPS, stepsProgress, type FollowUpStatus } from "@/lib/scheduler/follow-up";
 import { ENERGY_LEVELS } from "@/lib/scheduler/types";
 import { localPartsOf } from "@/lib/scheduler/time";
 
@@ -44,6 +44,16 @@ interface FormState {
   waitDays: string;
   startOn: string;
   steps: { id?: string; title: string; minutes: string; done: boolean }[];
+  /** Ids das tarefas das quais esta depende (Fase 2). */
+  dependsOn: string[];
+}
+
+/** Tarefa que pode ser escolhida como dependência. */
+export interface DepOption {
+  id: string;
+  title: string;
+  projectName: string | null;
+  done: boolean;
 }
 
 function todayIso() {
@@ -52,7 +62,7 @@ function todayIso() {
 
 /** A seção "Mais detalhes" começa aberta quando a tarefa já usa algum desses campos. */
 function hasDetails(f: FormState) {
-  return f.followUp !== "nao_iniciada" || !!(f.nextAction || f.doneCriteria || f.waitDays || f.startOn || f.steps.length);
+  return f.followUp !== "nao_iniciada" || !!(f.nextAction || f.doneCriteria || f.waitDays || f.startOn || f.steps.length || f.dependsOn.length);
 }
 
 function initial(task: TaskView | null, initialTitle = "", projectId: string | null = null): FormState {
@@ -78,6 +88,7 @@ function initial(task: TaskView | null, initialTitle = "", projectId: string | n
     waitDays: task?.waitDays != null ? String(task.waitDays) : "",
     startOn: task?.startOn ?? "",
     steps: (task?.steps ?? []).map((st) => ({ id: st.id, title: st.title, minutes: st.estimatedMin ? String(st.estimatedMin) : "", done: st.done })),
+    dependsOn: (task?.dependsOn ?? []).map((d) => d.id),
   };
 }
 
@@ -90,6 +101,7 @@ export function TaskFormDialog({
   compact = false,
   initialTitle = "",
   projectId = null,
+  depOptions,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -100,6 +112,8 @@ export function TaskFormDialog({
   compact?: boolean;
   initialTitle?: string;
   projectId?: string | null;
+  /** Tarefas que podem virar dependência. Sem a lista, o formulário não mostra nem mexe nas dependências. */
+  depOptions?: DepOption[];
 }) {
   const [form, setForm] = useState<FormState>(() => initial(task, initialTitle, projectId));
   const [expanded, setExpanded] = useState(!compact);
@@ -118,6 +132,8 @@ export function TaskFormDialog({
       setDetails(hasDetails(initial(task, initialTitle, projectId)));
       setErrors({});
       setAiNote(null);
+      // Abriu a tarefa: o aviso "Liberada" some (decisão 83, Fase 2).
+      if (task?.releasedAt) void clearReleasedAction({ id: task.id });
     }
   }, [open, task, compact, initialTitle, projectId]);
 
@@ -172,6 +188,7 @@ export function TaskFormDialog({
         steps: form.steps
           .filter((st) => st.title.trim())
           .map((st) => ({ id: st.id, title: st.title, estimatedMin: st.minutes ? Number(st.minutes) : null, done: st.done })),
+        dependsOn: depOptions ? form.dependsOn : undefined,
       });
       if (r.ok) {
         toast.success(r.message ?? "Salvo.");
@@ -180,9 +197,9 @@ export function TaskFormDialog({
           titleRef.current?.focus();
         } else onOpenChange(false);
       } else {
-        const fe = r.fieldErrors ?? { form: r.error ?? "Não foi possível salvar." };
+        const fe = r.fieldErrors ?? (r.error && /ciclo/i.test(r.error) ? { dependsOn: r.error } : { form: r.error ?? "Não foi possível salvar." });
         // Erro dentro de "Mais detalhes": abre a seção para ela ver o campo.
-        if (["waitingFor", "blockedReason", "nextAction", "doneCriteria", "waitDays", "steps", "details"].some((k) => fe[k])) {
+        if (["waitingFor", "blockedReason", "nextAction", "doneCriteria", "waitDays", "steps", "details", "dependsOn"].some((k) => fe[k])) {
           setExpanded(true);
           setDetails(true);
         }
@@ -308,7 +325,7 @@ export function TaskFormDialog({
                 <Label htmlFor="tarefa-notas">Notas</Label>
                 <Textarea id="tarefa-notas" rows={2} maxLength={4000} value={form.notes} onChange={(e) => set("notes", e.target.value)} />
               </div>
-              <MoreDetails open={details} onToggle={() => setDetails((d) => !d)} form={form} set={set} setForm={setForm} err={err} />
+              <MoreDetails open={details} onToggle={() => setDetails((d) => !d)} form={form} set={set} setForm={setForm} err={err} taskId={task?.id ?? null} depOptions={depOptions} knownDeps={task?.dependsOn ?? []} />
             </>
           )}
 
@@ -339,6 +356,9 @@ function MoreDetails({
   set,
   setForm,
   err,
+  taskId,
+  depOptions,
+  knownDeps,
 }: {
   open: boolean;
   onToggle: () => void;
@@ -346,6 +366,9 @@ function MoreDetails({
   set: SetField;
   setForm: React.Dispatch<React.SetStateAction<FormState>>;
   err: (k: string) => React.ReactNode;
+  taskId: string | null;
+  depOptions?: DepOption[];
+  knownDeps: { id: string; title: string; done: boolean }[];
 }) {
   const steps = form.steps;
   const setStep = (i: number, patch: Partial<FormState["steps"][number]>) => setForm((f) => ({ ...f, steps: f.steps.map((st, j) => (j === i ? { ...st, ...patch } : st)) }));
@@ -403,12 +426,14 @@ function MoreDetails({
             )}
             {form.followUp === "bloqueada" && (
               <div className="grid gap-1.5 sm:col-span-2">
-                <Label htmlFor="tarefa-motivo">Bloqueada por quê</Label>
+                <Label htmlFor="tarefa-motivo">Bloqueada por quê{depOptions ? " (ou escolha abaixo de qual tarefa ela depende)" : ""}</Label>
                 <Input id="tarefa-motivo" maxLength={300} value={form.blockedReason} onChange={(e) => set("blockedReason", e.target.value)} placeholder="Ex.: falta a senha do portal" />
                 {err("blockedReason")}
               </div>
             )}
           </div>
+
+          {depOptions && <DependsOnPicker taskId={taskId} value={form.dependsOn} onChange={(v) => set("dependsOn", v)} options={depOptions} known={knownDeps} err={err} />}
 
           <div className="grid gap-2">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -455,6 +480,68 @@ function MoreDetails({
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+/** "Depende de" (Fase 2): escolhe tarefas de qualquer projeto. O banco recusa ciclos. */
+function DependsOnPicker({
+  taskId,
+  value,
+  onChange,
+  options,
+  known,
+  err,
+}: {
+  taskId: string | null;
+  value: string[];
+  onChange: (v: string[]) => void;
+  options: DepOption[];
+  known: { id: string; title: string; done: boolean }[];
+  err: (k: string) => React.ReactNode;
+}) {
+  const byId = new Map<string, { title: string; done: boolean }>();
+  for (const k of known) byId.set(k.id, k);
+  for (const o of options) byId.set(o.id, o);
+  const available = options
+    .filter((o) => o.id !== taskId && !o.done && !value.includes(o.id))
+    .sort((a, b) => (a.projectName ?? "").localeCompare(b.projectName ?? "", "pt-BR") || a.title.localeCompare(b.title, "pt-BR"));
+
+  return (
+    <div className="grid min-w-0 gap-2">
+      <Label>Depende de</Label>
+      {value.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {value.map((id) => {
+            const d = byId.get(id);
+            return (
+              <li key={id} className="flex max-w-full items-center gap-1 rounded-full bg-muted py-0.5 pl-2.5 pr-1 text-xs">
+                <span className={`truncate ${d?.done ? "text-muted-foreground line-through" : ""}`}>{d?.title ?? "Tarefa"}</span>
+                <Button type="button" size="icon-xs" variant="ghost" aria-label={`Tirar a dependência ${d?.title ?? ""}`} onClick={() => onChange(value.filter((v) => v !== id))}>
+                  <X />
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {value.length < MAX_DEPS && available.length > 0 && (
+        <Select value="" onValueChange={(v) => v && onChange([...value, v])}>
+          <SelectTrigger className="w-full min-w-0" aria-label="Adicionar dependência">
+            <SelectValue placeholder="+ Escolher tarefa…" />
+          </SelectTrigger>
+          <SelectContent>
+            {available.map((o) => (
+              <SelectItem key={o.id} value={o.id}>
+                {o.title}
+                {o.projectName ? <span className="text-muted-foreground"> · {o.projectName}</span> : null}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+      {value.length === 0 && available.length === 0 && <p className="text-xs text-muted-foreground">Não há outras tarefas abertas para escolher.</p>}
+      {err("dependsOn")}
     </div>
   );
 }

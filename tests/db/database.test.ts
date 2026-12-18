@@ -115,6 +115,7 @@ describe("migrations", () => {
       "routine_profiles",
       "scheduled_items",
       "shopping_items",
+      "task_dependencies",
       "task_sessions",
       "task_steps",
       "tasks",
@@ -1279,6 +1280,80 @@ describe("Projetos de trabalho, Fase 1 — etapas e situação (decisão 83)", (
       const cols = (await db.query("select column_name from information_schema.columns where table_schema = 'public' and table_name = 'tasks' and column_name in ('follow_up_status', 'status')")).rows.map((r) => r.column_name);
       expect(cols).toEqual(["status"]);
       expect((await db.query("select to_regclass('public.task_steps') t")).rows[0].t).toBeNull();
+    } finally {
+      await db.query("rollback");
+    }
+  });
+});
+
+describe("Projetos de trabalho, Fase 2 — dependências (decisão 83)", () => {
+  const one = async <T = Record<string, unknown>>(c: pg.Client, sql: string, params: unknown[] = []) =>
+    (await c.query(sql, params)).rows[0] as T;
+  const task = async (c: pg.Client, title: string) =>
+    (await one<{ id: string }>(c, "insert into public.tasks (title) values ($1) returning id", [title])).id;
+  const dep = (c: pg.Client, a: string, b: string) =>
+    c.query("insert into public.task_dependencies (task_id, depends_on_id) values ($1, $2)", [a, b]);
+  const released = async (c: pg.Client, id: string) =>
+    (await one<{ r: boolean }>(c, "select released_at is not null r from public.tasks where id = $1", [id])).r;
+
+  it("várias dependências; libera só quando a última é concluída ou cancelada; reabrir tira o aviso", async () => {
+    await asUser(USER_A, async (c) => {
+      const a = await task(c, "Depende F2");
+      const b = await task(c, "Antes 1 F2");
+      const d = await task(c, "Antes 2 F2");
+      await dep(c, a, b);
+      await dep(c, a, d);
+      await c.query("update public.tasks set status = 'concluida', completed_at = now() where id = $1", [b]);
+      expect(await released(c, a)).toBe(false);
+      await c.query("update public.tasks set status = 'cancelada' where id = $1", [d]);
+      expect(await released(c, a)).toBe(true);
+      await c.query("update public.tasks set status = 'na_fila', completed_at = null where id = $1", [b]);
+      expect(await released(c, a)).toBe(false);
+      // Apagar a tarefa de que se depende apaga a ligação.
+      await c.query("delete from public.tasks where id = $1", [b]);
+      expect((await one<{ n: number }>(c, "select count(*)::int n from public.task_dependencies where task_id = $1", [a])).n).toBe(1);
+    });
+  });
+
+  it("recusa ciclo direto, indireto e depender de si mesma", async () => {
+    await asUser(USER_A, async (c) => {
+      const a = await task(c, "Ciclo A");
+      const b = await task(c, "Ciclo B");
+      const d = await task(c, "Ciclo C");
+      await dep(c, a, b);
+      await dep(c, b, d);
+      await c.query("savepoint s");
+      await expectSqlError("23514", () => dep(c, b, a));
+      await c.query("rollback to savepoint s");
+      await expectSqlError("23514", () => dep(c, d, a));
+      await c.query("rollback to savepoint s");
+      await expectSqlError("23514", () => dep(c, a, a));
+      await c.query("rollback to savepoint s");
+      await dep(c, d, await task(c, "Ciclo D"));
+    });
+  });
+
+  it("dependências são da conta: outra conta não vê nem liga tarefa alheia", async () => {
+    const a = await asUser(USER_A, async (c) => {
+      const x = await task(c, "Privada F2");
+      await dep(c, x, await task(c, "Privada F2 antes"));
+      return x;
+    }, { commit: true });
+    await asUser(USER_B, async (c) => {
+      expect((await one<{ n: number }>(c, "select count(*)::int n from public.task_dependencies")).n).toBe(0);
+      const mine = await task(c, "Minha F2");
+      await expect(dep(c, mine, a)).rejects.toMatchObject({ code: "23503" });
+    });
+  });
+
+  it("o script de desfazer roda e deixa o resto como antes", async () => {
+    const down = readFileSync(join(root, "supabase", "rollback", "20261218000001_dependencias.down.sql"), "utf8");
+    await db.query("begin");
+    try {
+      await db.query(down);
+      expect((await db.query("select to_regclass('public.task_dependencies') t")).rows[0].t).toBeNull();
+      expect((await db.query("select count(*)::int n from information_schema.columns where table_name = 'tasks' and column_name = 'released_at'")).rows[0].n).toBe(0);
+      expect((await db.query("select to_regclass('public.task_steps') t")).rows[0].t).not.toBeNull();
     } finally {
       await db.query("rollback");
     }

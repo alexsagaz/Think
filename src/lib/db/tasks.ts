@@ -9,7 +9,7 @@ import { projectRowSchema, taskRowSchema, type Project, type stepInputSchema, ty
 
 /** Colunas da tarefa, com situação, planejamento e etapas (decisão 83). Usada também pelo plano do dia. */
 export const TASK_COLUMNS =
-  "id, title, notes, theme, area_id, project_id, priority, energy_level, estimated_min, deadline_at, divisibility, min_session_min, status, times_postponed, queued_at, planned_for, planned_time, plan_position, completed_at, follow_up_status, waiting_for, waiting_since, follow_up_on, blocked_reason, next_action, done_criteria, wait_days, start_on, task_sessions(minutes), task_steps(id, title, estimated_min, done, position)";
+  "id, title, notes, theme, area_id, project_id, priority, energy_level, estimated_min, deadline_at, divisibility, min_session_min, status, times_postponed, queued_at, planned_for, planned_time, plan_position, completed_at, follow_up_status, waiting_for, waiting_since, follow_up_on, blocked_reason, next_action, done_criteria, wait_days, start_on, task_sessions(minutes), task_steps(id, title, estimated_min, done, position), released_at, deps:task_dependencies!task_dependencies_tarefa_fk(depends_on:tasks!task_dependencies_depende_fk(id, title, status))";
 
 function parse<T>(schema: z.ZodType<T>, rows: unknown, action: string): T[] {
   const r = z.array(schema).safeParse(rows ?? []);
@@ -80,7 +80,32 @@ export async function saveTask(db: SupabaseClient, input: ValidTaskInput): Promi
     id = z.object({ id: z.uuid() }).parse(data).id;
   }
   if (input.steps) await syncTaskSteps(db, id, input.steps);
+  if (input.dependsOn) await syncTaskDeps(db, id, input.dependsOn);
   return id;
+}
+
+/** Dependências (Fase 2): apaga as que saíram e cria as novas. O banco recusa ciclos. */
+async function syncTaskDeps(db: SupabaseClient, taskId: string, dependsOn: string[]) {
+  const wanted = new Set(dependsOn.filter((d) => d !== taskId));
+  const { data, error } = await db.from("task_dependencies").select("depends_on_id").eq("task_id", taskId);
+  if (error) throw toDbError("Salvar dependências", error);
+  const current = new Set(z.array(z.object({ depends_on_id: z.uuid() })).parse(data ?? []).map((r) => r.depends_on_id));
+  const gone = [...current].filter((d) => !wanted.has(d));
+  if (gone.length) {
+    const { error: e } = await db.from("task_dependencies").delete().eq("task_id", taskId).in("depends_on_id", gone);
+    if (e) throw toDbError("Salvar dependências", e);
+  }
+  const added = [...wanted].filter((d) => !current.has(d));
+  if (added.length) {
+    const { error: e } = await db.from("task_dependencies").insert(added.map((d) => ({ task_id: taskId, depends_on_id: d })));
+    if (e) throw toDbError("Salvar dependências", e);
+  }
+}
+
+/** Ela abriu a tarefa: o aviso "Liberada" some. */
+export async function clearReleased(db: SupabaseClient, id: string) {
+  const { error } = await db.from("tasks").update({ released_at: null }).eq("id", id).not("released_at", "is", null);
+  if (error) throw toDbError("Atualizar tarefa", error);
 }
 
 type ValidDetails = z.output<typeof taskDetailsSchema>;

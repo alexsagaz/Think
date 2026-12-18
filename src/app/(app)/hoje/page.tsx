@@ -4,7 +4,7 @@ import { NowClock } from "@/components/day/now-cards";
 import { ReminderRow } from "@/components/lists/reminder-list";
 import { AnchorsCard, type AnchorView } from "@/components/today/anchors-card";
 import { DayPlan, type PlanTaskView } from "@/components/today/day-plan";
-import { dueFollowUps, isPullable, pausedText, stepsLabel, stepsProgress } from "@/lib/scheduler/follow-up";
+import { dueFollowUps, isPullable, isReleased, pausedText, stepsLabel, stepsProgress } from "@/lib/scheduler/follow-up";
 import { HabitsWeek, type HabitWeekView } from "@/components/today/habits-week";
 import { FollowUpsToday } from "@/components/today/follow-ups-today";
 import { HouseToday } from "@/components/today/house-today";
@@ -44,7 +44,7 @@ function toPlanView(t: Task, projects: Map<string, string>): PlanTaskView {
     deadline: t.deadlineAt ? localPartsOf(t.deadlineAt).date : null,
     priority: t.priority,
     paused: pausedText(t),
-    stepsText: stepsLabel(stepsProgress(t.steps)) || undefined,
+    stepsText: [stepsLabel(stepsProgress(t.steps)), isReleased(t, new Date().toISOString()) ? "liberada" : ""].filter(Boolean).join(" · ") || undefined,
   };
 }
 

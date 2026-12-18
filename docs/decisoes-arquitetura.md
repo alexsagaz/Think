@@ -337,6 +337,13 @@ Registro das decisões técnicas e de produto, com o motivo de cada uma. Quando 
       - "Puxar da fila" e a capacidade do dia ignoram tarefas aguardando ou bloqueadas;
     - **campos de planejamento**, todos opcionais e na seção recolhível "Mais detalhes": próxima ação (aparece abaixo do título), critério de conclusão, espera estimada em dias e início sugerido;
     - **Encaixadas** (`status = agendada`) é sobra do modelo antigo de blocos e não muda.
+    - **Fase 2, dependências (18/12, ok da usuária para seguir):**
+      - tabela nova `task_dependencies` (tarefa → tarefa da qual depende), várias por tarefa, entre projetos diferentes, com a mesma regra de acesso por conta. A coluna antiga `tasks.depends_on` (vazia em produção) é copiada para a tabela e fica sem uso;
+      - o banco recusa ciclos (A depende de B que depende de A, em qualquer profundidade) e a tarefa depender dela mesma. O app mostra "Isso criaria um ciclo";
+      - "bloqueada por dependência" é **calculado**, não gravado: a tarefa tem alguma dependência que não está concluída nem cancelada. Ela aparece com "Depende de: …" e, como aguardando e bloqueada, fica fora de "Puxar da fila" e da capacidade do dia. A situação escolhida à mão não muda;
+      - dependência cancelada conta como resolvida;
+      - **"Liberada"**: quando a última dependência pendente é concluída (ou cancelada), um gatilho grava `tasks.released_at`. O aviso aparece por 3 dias ou até ela abrir a tarefa (editar ou Foco), o que vier primeiro. Se a dependência for reaberta, o aviso some;
+      - situação "bloqueada" passa a aceitar dependência no lugar do motivo: pede motivo **ou** ao menos uma dependência.
 
 ## Lacunas abertas
 

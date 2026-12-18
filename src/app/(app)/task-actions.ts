@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { runAction } from "@/lib/actions/run";
 import { isoDate, taskDetailsSchema, taskInputSchema, type TaskDetailsInput, type TaskInput } from "@/lib/db/schemas";
-import { addStep, deleteStep, deleteTask, saveTask, setFollowUp, setStepDone, setTaskProject, setTaskStatus } from "@/lib/db/tasks";
+import { addStep, clearReleased, deleteStep, deleteTask, saveTask, setFollowUp, setStepDone, setTaskProject, setTaskStatus } from "@/lib/db/tasks";
 import { FOLLOW_UP_LABEL } from "@/lib/scheduler/follow-up";
 import type { ActionResult } from "./action-types";
 
@@ -118,3 +118,17 @@ export async function deleteStepAction(input: { stepId: string }): Promise<Actio
   });
 }
 
+
+/** Abriu a tarefa (editar ou Foco): some o aviso "Liberada". Sem refresh; a tela some com o selo sozinha. */
+export async function clearReleasedAction(input: { id: string }): Promise<ActionResult> {
+  const parsed = z.object({ id: z.uuid() }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Pedido inválido." };
+  return runAction(
+    async ({ db }) => {
+      await clearReleased(db, parsed.data.id);
+      return { ok: true };
+    },
+    "tarefa_liberada_vista",
+    { refresh: false },
+  );
+}

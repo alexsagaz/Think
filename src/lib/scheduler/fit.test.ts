@@ -41,6 +41,8 @@ const task = (over: Partial<Task> = {}): Task => ({
   waitDays: null,
   startOn: null,
   steps: [],
+  dependsOn: [],
+  releasedAt: null,
   ...over,
 });
 

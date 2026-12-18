@@ -30,6 +30,7 @@ import {
 import { formatHHMM, localPartsOf } from "@/lib/scheduler/time";
 import { cn } from "@/lib/utils";
 import { startBlockAction } from "@/app/(app)/execution-actions";
+import { clearReleasedAction } from "@/app/(app)/task-actions";
 import { FreeBlockRunning, FreeBlockSetup, PENDING_BLOCK_ID, type BlockView } from "./free-block";
 
 export type WorkMode = "pomodoro" | "livre";
@@ -174,6 +175,12 @@ export function FocusWorkspace({
       if (originalTitle.current) document.title = originalTitle.current;
     };
   }, []);
+
+  // Trabalhar na tarefa no Foco conta como abrir: o aviso "Liberada" some (Fase 2).
+  const sessionTaskId = openSession?.taskId ?? null;
+  useEffect(() => {
+    if (sessionTaskId) void clearReleasedAction({ id: sessionTaskId });
+  }, [sessionTaskId]);
 
   // Rascunho das anotações da sessão (sobrevive a recarregar a página).
   const openId = openSession?.id ?? null;

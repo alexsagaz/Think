@@ -42,9 +42,9 @@ import { isIncomplete, remainingMinutes } from "@/lib/scheduler/fit";
 import { diffDays, localPartsOf } from "@/lib/scheduler/time";
 import { cn } from "@/lib/utils";
 import { useOptimisticList } from "@/lib/client/use-optimistic-list";
-import { FOLLOW_UP_LABEL, FOLLOW_UP_STATUSES, stepsLabel, stepsProgress } from "@/lib/scheduler/follow-up";
+import { FOLLOW_UP_LABEL, FOLLOW_UP_STATUSES, pendingDeps, stepsLabel, stepsProgress } from "@/lib/scheduler/follow-up";
 import { AllocateDialog } from "./allocate-dialog";
-import { FollowUpBadge } from "./follow-up-badge";
+import { DepsBadge, FollowUpBadge } from "./follow-up-badge";
 import { StepChecklist } from "./step-checklist";
 import { TaskFormDialog } from "./task-form-dialog";
 
@@ -71,6 +71,8 @@ export function TaskList({
   const [editing, setEditing] = useState<TaskView | null | "new">(null);
   const [allocating, setAllocating] = useState<TaskView | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  // Tarefas abertas nesta visita: o aviso "Liberada" some na hora.
+  const [seen, setSeen] = useState<ReadonlySet<string>>(() => new Set());
   // Resposta imediata: concluir, voltar e excluir mudam a lista na hora (decisão 53).
   const { items: tasks, isPending, mutate } = useOptimisticList(serverTasks);
 
@@ -80,6 +82,14 @@ export function TaskList({
       agendadas: tasks.filter((t) => t.status === "agendada").length,
       concluidas: tasks.filter((t) => t.status === "concluida").length,
     }),
+    [tasks],
+  );
+
+  const depOptions = useMemo(
+    () =>
+      tasks
+        .filter((t) => t.status !== "cancelada")
+        .map((t) => ({ id: t.id, title: t.title, projectName: t.projectName, done: t.status === "concluida" })),
     [tasks],
   );
 
@@ -97,7 +107,11 @@ export function TaskList({
           (theme === "sem" ? t.areaId === null : t.areaId === theme),
       )
       .filter((t) => project === "todos" || t.projectId === project)
-      .filter((t) => situation === "todas" || t.followUpStatus === situation)
+      .filter(
+        (t) =>
+          situation === "todas" ||
+          (situation === "dependente" ? pendingDeps(t.dependsOn).length > 0 : t.followUpStatus === situation),
+      )
       .sort((a, b) => {
         if (sort === "recentes") return b.queuedAt.localeCompare(a.queuedAt);
         if (sort === "prioridade")
@@ -188,6 +202,7 @@ export function TaskList({
                 {FOLLOW_UP_LABEL[st]}
               </SelectItem>
             ))}
+            <SelectItem value="dependente">Depende de outra</SelectItem>
           </SelectContent>
         </Select>
         <Select value={sort} onValueChange={(v) => setSort(v as Sort)}>
@@ -267,6 +282,7 @@ export function TaskList({
                     blockedReason={t.blockedReason}
                   />
                 )}
+                <DepsBadge task={seen.has(t.id) ? { ...t, releasedAt: null } : t} />
                 {progress.total > 0 && (
                   <button
                     type="button"
@@ -421,7 +437,10 @@ export function TaskList({
                     variant="ghost"
                     aria-label={`Editar ${t.title}`}
                     title="Editar"
-                    onClick={() => setEditing(t)}
+                    onClick={() => {
+                      if (t.releasedAt) setSeen((prev) => new Set(prev).add(t.id));
+                      setEditing(t);
+                    }}
                   >
                     <Pencil />
                   </Button>
@@ -472,6 +491,7 @@ export function TaskList({
         task={editing === "new" ? null : editing}
         projects={projects}
         areas={areas}
+        depOptions={depOptions}
       />
       <AllocateDialog
         key={allocating?.id ?? "none"}

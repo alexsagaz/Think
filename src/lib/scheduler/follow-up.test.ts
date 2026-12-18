@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueFollowUps, followUpText, isPullable, nextOpenStep, stepsLabel, stepsProgress } from "./follow-up";
+import { dependsLabel, dueFollowUps, followUpText, isPullable, isReleased, nextOpenStep, pausedText, stepsLabel, stepsProgress } from "./follow-up";
 import { planLoad } from "./flex";
 
 const settings = { leveMin: 60, normalMin: 150, cheioMin: 240, defaultLevel: "normal" as const };
@@ -68,5 +68,37 @@ describe("etapas", () => {
   it("próxima etapa aberta segue a ordem", () => {
     expect(nextOpenStep(steps)?.title).toBe("b");
     expect(nextOpenStep(steps.map((s) => ({ ...s, done: true })))).toBeNull();
+  });
+});
+
+describe("dependências (Fase 2)", () => {
+  const deps = [
+    { id: "1", title: "Assinar o aditivo", done: false },
+    { id: "2", title: "Pagar a guia", done: true },
+    { id: "3", title: "Comunicar a equipe", done: false },
+  ];
+
+  it("dependência pendente tira da fila; resolvida (concluída ou cancelada) não", () => {
+    expect(isPullable({ status: "na_fila", followUpStatus: "nao_iniciada", dependsOn: deps })).toBe(false);
+    expect(isPullable({ status: "na_fila", followUpStatus: "nao_iniciada", dependsOn: [deps[1]!] })).toBe(true);
+    expect(isPullable({ status: "na_fila", followUpStatus: "nao_iniciada" })).toBe(true);
+  });
+
+  it("textos: só as pendentes contam", () => {
+    expect(dependsLabel(deps)).toBe("Depende de: Assinar o aditivo +1");
+    expect(dependsLabel([deps[1]!])).toBe("");
+    expect(pausedText({ followUpStatus: "nao_iniciada", waitingFor: null, dependsOn: [deps[0]!] })).toBe("depende de Assinar o aditivo");
+    // Situação escolhida à mão vem primeiro.
+    expect(pausedText({ followUpStatus: "aguardando", waitingFor: "a contadora", dependsOn: deps })).toBe("aguardando a contadora");
+  });
+
+  it("Liberada por 3 dias, só sem pendências e com a tarefa aberta", () => {
+    const now = "2026-12-18T12:00:00.000Z";
+    const t = { status: "na_fila", releasedAt: "2026-12-16T12:00:00.000Z", dependsOn: [deps[1]!] };
+    expect(isReleased(t, now)).toBe(true);
+    expect(isReleased({ ...t, releasedAt: "2026-12-15T11:00:00.000Z" }, now)).toBe(false);
+    expect(isReleased({ ...t, releasedAt: null }, now)).toBe(false);
+    expect(isReleased({ ...t, status: "concluida" }, now)).toBe(false);
+    expect(isReleased({ ...t, dependsOn: deps }, now)).toBe(false);
   });
 });

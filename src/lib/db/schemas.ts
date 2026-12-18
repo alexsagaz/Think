@@ -5,7 +5,7 @@
 import { z } from "zod";
 import { isValidColor } from "@/lib/colors";
 import { endsAfterStart, isValidHHMM, parseHHMM } from "@/lib/scheduler/time";
-import { FOLLOW_UP_STATUSES, MAX_STEPS, orderedSteps, type TaskStep } from "@/lib/scheduler/follow-up";
+import { FOLLOW_UP_STATUSES, MAX_DEPS, MAX_STEPS, orderedSteps, type TaskStep } from "@/lib/scheduler/follow-up";
 import {
   BLOCK_KINDS,
   ENERGY_LEVELS,
@@ -296,6 +296,11 @@ export const taskRowSchema = z
     wait_days: z.number().int().nullable().optional(),
     start_on: isoDate.nullable().optional(),
     task_steps: z.array(stepRowSchema).optional(),
+    // Fase 2: dependências (a tarefa de que se depende vem embutida).
+    released_at: z.string().nullable().optional(),
+    deps: z
+      .array(z.object({ depends_on: z.object({ id: z.uuid(), title: z.string(), status: z.enum(TASK_STATUSES) }).nullable() }))
+      .optional(),
   })
   .transform(
     (r): Task => ({
@@ -329,6 +334,11 @@ export const taskRowSchema = z
       waitDays: r.wait_days ?? null,
       startOn: r.start_on ?? null,
       steps: orderedSteps(r.task_steps ?? []),
+      dependsOn: (r.deps ?? [])
+        .flatMap((d) => (d.depends_on ? [d.depends_on] : []))
+        .map((d) => ({ id: d.id, title: d.title, done: d.status === "concluida" || d.status === "cancelada" }))
+        .sort((a, b) => a.title.localeCompare(b.title, "pt-BR")),
+      releasedAt: r.released_at ?? null,
     }),
   );
 
@@ -401,8 +411,6 @@ export const taskDetailsSchema = z
   .superRefine((d, ctx) => {
     if (d.followUpStatus === "aguardando" && !d.waitingFor)
       ctx.addIssue({ code: "custom", path: ["waitingFor"], message: "Aguardando quem? Escreva um nome curto (ex.: contadora)." });
-    if (d.followUpStatus === "bloqueada" && !d.blockedReason)
-      ctx.addIssue({ code: "custom", path: ["blockedReason"], message: "Bloqueada por quê? Escreva o motivo." });
   });
 export type TaskDetailsInput = z.input<typeof taskDetailsSchema>;
 
@@ -434,6 +442,14 @@ export const taskInputSchema = z.object({
    */
   details: taskDetailsSchema.optional(),
   steps: z.array(stepInputSchema).max(MAX_STEPS, `Use no máximo ${MAX_STEPS} etapas.`).optional(),
+  /** Fase 2: ids das tarefas das quais esta depende. Ausente = não mexe. */
+  dependsOn: z.array(z.uuid()).max(MAX_DEPS, `Use no máximo ${MAX_DEPS} dependências.`).optional(),
+}).superRefine((t, ctx) => {
+  // Bloqueada pede o motivo ou ao menos uma dependência.
+  if (t.details?.followUpStatus === "bloqueada" && !t.details.blockedReason && !t.dependsOn?.length)
+    ctx.addIssue({ code: "custom", path: ["details", "blockedReason"], message: "Bloqueada por quê? Escreva o motivo ou escolha de qual tarefa ela depende." });
+  if (t.id && t.dependsOn?.includes(t.id))
+    ctx.addIssue({ code: "custom", path: ["dependsOn"], message: "Uma tarefa não pode depender dela mesma." });
 });
 export type TaskInput = z.input<typeof taskInputSchema>;
 
